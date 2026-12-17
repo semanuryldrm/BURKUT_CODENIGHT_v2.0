@@ -52,6 +52,15 @@ CREATE TABLE IF NOT EXISTS durum_gecmisi (
     gerekce  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS hava (
+    ilce        TEXT NOT NULL,
+    saat        INTEGER NOT NULL CHECK (saat BETWEEN 0 AND 23),  -- 15 Ocak 2027
+    kar_cm      REAL NOT NULL,
+    ruzgar_kmh  REAL NOT NULL,
+    sicaklik_c  REAL NOT NULL,
+    PRIMARY KEY (ilce, saat)
+);
+
 CREATE INDEX IF NOT EXISTS ix_yollar_baslangic ON yollar(baslangic);
 CREATE INDEX IF NOT EXISTS ix_yollar_bitis ON yollar(bitis);
 CREATE INDEX IF NOT EXISTS ix_gecmis_yol ON durum_gecmisi(yol_id);

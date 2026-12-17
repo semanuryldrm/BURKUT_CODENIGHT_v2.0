@@ -57,7 +57,28 @@ def ice_aktar() -> dict:
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             yol_satirlari,
         )
-    return {"yerlesim": len(yerlesim_satirlari), "yol": len(yol_satirlari)}
+    hava_sayisi = hava_ice_aktar()
+    return {"yerlesim": len(yerlesim_satirlari), "yol": len(yol_satirlari), "hava": hava_sayisi}
+
+
+def hava_ice_aktar() -> int:
+    """hava.json -> hava tablosu (Modül 2, #26). Saat, "zaman" alanından okunur:
+    "2027-01-15T07:00" -> 7. Dosya yoksa 0 döner."""
+    dosya = DATA_DIR / "hava.json"
+    if not dosya.exists():
+        return 0
+    kayitlar = _oku("hava.json")
+    satirlar = [
+        (k["ilce"], int(k["zaman"][11:13]), k["kar_cm"], k["ruzgar_kmh"], k["sicaklik_c"])
+        for k in kayitlar
+    ]
+    with baglan() as conn:
+        conn.executemany(
+            "INSERT OR REPLACE INTO hava (ilce, saat, kar_cm, ruzgar_kmh, sicaklik_c) "
+            "VALUES (?, ?, ?, ?, ?)",
+            satirlar,
+        )
+    return len(satirlar)
 
 
 def bos_mu() -> bool:
@@ -68,12 +89,20 @@ def bos_mu() -> bool:
 
 
 def gerekirse_ice_aktar() -> None:
-    """Açılışta çağrılır: DB boşsa veriyi yükler."""
+    """Açılışta çağrılır: DB boşsa veriyi yükler. Eski bir DB'de hava tablosu
+    boşsa yalnızca hava verisi eklenir (yol durumlarına dokunulmaz)."""
     if bos_mu():
         sonuc = ice_aktar()
-        print(f"[ice_aktar] {sonuc['yerlesim']} yerleşim, {sonuc['yol']} yol yüklendi.")
+        print(f"[ice_aktar] {sonuc['yerlesim']} yerleşim, {sonuc['yol']} yol, "
+              f"{sonuc['hava']} hava kaydı yüklendi.")
+        return
+    with baglan() as conn:
+        hava_bos = conn.execute("SELECT COUNT(*) FROM hava").fetchone()[0] == 0
+    if hava_bos:
+        print(f"[ice_aktar] {hava_ice_aktar()} hava kaydı yüklendi.")
 
 
 if __name__ == "__main__":
     sonuc = ice_aktar()
-    print(f"{sonuc['yerlesim']} yerleşim ve {sonuc['yol']} yol veritabanına yazıldı.")
+    print(f"{sonuc['yerlesim']} yerleşim, {sonuc['yol']} yol ve {sonuc['hava']} hava kaydı "
+          "veritabanına yazıldı.")
