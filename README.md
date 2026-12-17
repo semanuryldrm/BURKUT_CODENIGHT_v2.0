@@ -110,7 +110,16 @@ tests/                 pytest testleri (her ister için)
 |---|---|
 | S1 – Fırtına uyarısı | Kapanışlar sisteme aktarıldı (durum geçmişinde "AKOM"). Hastaneye ulaşımı kalmayan köyler: K03, K04, K05, K08 · toplam nüfus **915**. `python -m app.analiz.s1` |
 
-## Notlar
+## Değerlendiriciye not
 
-- Leaflet repoda (`static/vendor/leaflet`), internet olmadan da harita çizilir. Arka plan harita görüntüsü (OpenStreetMap) internet ister.
-- `python -m app.import_data` yol durumlarını JSON'daki haline döndürür. Durum geçmişi silinmez.
+- **Kurulum:** `pip install -r requirements.txt` → `uvicorn app.main:app --reload` → http://localhost:8000 (Swagger: `/docs`). İlk açılışta SQLite veritabanı oluşur ve JSON'lar otomatik yüklenir.
+- **Testler:** `pytest -v`, her ister için toplam 31 test.
+- **Hata kodları:** tüm hatalar `{"hata": ...}` biçiminde. Olmayan yol 404, geçersiz durum/filtre 400 (FastAPI'nin varsayılan 422'si 400'e çevrildi).
+- **Durum değişikliği:** haritadaki yol panelinden veya `PATCH /yollar/{id}/durum` ile. Geçmiş kim, ne zaman, eski → yeni, gerekçe tutar.
+- **Harita:** Leaflet repoda (`static/vendor/leaflet`), internetsiz de çizilir. Arka plan harita görüntüsü (OpenStreetMap) internet ister.
+- **S1:** kapanışlar `POST /gorevler/s1/kapanislar` veya `python -m app.analiz.s1` ile sisteme aktarılır.
+- `python -m app.import_data` yol durumlarını JSON'daki haline döndürür; durum geçmişi silinmez.
+
+## Durum
+
+Modül 1 tamamlandı: 1.1–1.8 isterlerinin hepsi ve S1 sürpriz görevi. Kartlar ve ilerleme GitHub Issues / Projects panosunda (milestone: "Modül 1 – Temel sistem").
