@@ -1,0 +1,39 @@
+# Kış Kalkanı – Modül 3 (ister 3.4): tek komutta üç servis.  Sorumlu: Semanur (#54)
+#
+#   cp .env.example .env      # isteğe bağlı: anahtarı değiştir, Claude anahtarı ekle
+#   docker compose up --build
+#
+#   Arayüz + çekirdek API : http://localhost:8000      (Swagger: /docs)
+#   Ajan                  : http://localhost:8001/sor  (POST {"soru": "..."})
+#   Hava servisi          : http://localhost:8002/hava (anahtar ister)
+#
+# 3.5 denemesi:  docker compose stop hava  → ajana aynı soruyu sor → "son bilinen" uyarısıyla cevap gelir.
+
+x-anahtar: &anahtar
+  SERVIS_ANAHTARI: ${SERVIS_ANAHTARI:-kis-kalkani-yerel-anahtar}
+
+services:
+  hava:
+    build: { context: ., dockerfile: docker/hava.Dockerfile }
+    environment:
+      <<: *anahtar
+    ports: ["8002:8002"]
+
+  cekirdek:
+    build: { context: ., dockerfile: docker/cekirdek.Dockerfile }
+    environment:
+      <<: *anahtar
+      HAVA_SERVIS_URL: http://hava:8002
+    ports: ["8000:8000"]
+    depends_on:
+      hava: { condition: service_started }   # hava kapalı olsa da çekirdek çalışır (3.5)
+
+  ajan:
+    build: { context: ., dockerfile: docker/ajan.Dockerfile }
+    environment:
+      <<: *anahtar
+      CEKIRDEK_URL: http://cekirdek:8000
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # boşsa kural tabanlı çözümleyici
+    ports: ["8001:8001"]
+    depends_on:
+      cekirdek: { condition: service_healthy }
