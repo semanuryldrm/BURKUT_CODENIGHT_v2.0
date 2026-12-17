@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.common import hata_yoneticilerini_kaydet
 from app.import_data import gerekirse_ice_aktar
 from app.routers import durum, yerlesimler, yollar
 
@@ -29,7 +30,7 @@ app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
 
-# TODO (#4 Semanur): 422 → 400 exception handler'ını burada kaydet.
+hata_yoneticilerini_kaydet(app)  # {"hata": ...} formatı, 422 → 400 (#4)
 
 app.include_router(yerlesimler.router)  # İlayda (#5, #7)
 app.include_router(durum.router)        # İlayda (#9)
