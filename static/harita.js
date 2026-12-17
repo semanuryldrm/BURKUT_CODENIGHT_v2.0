@@ -5,6 +5,7 @@
 (() => {
   if (!window.L) {
     window.harita = null;
+    window.haritayiYenile = () => window.yollariYenile?.();
     document.getElementById("harita").textContent =
       "Harita kütüphanesi (Leaflet) yüklenemedi. İnternet bağlantısını kontrol edin.";
     return;
@@ -50,6 +51,7 @@
       `En yüksek rakım: ${yol.en_yuksek_rakim_m} m`,
       `Hava bölgesi: ${yol.hava_bolgesi}`,
     ]));
+    cizgi.on("click", () => window.yolSecildi?.(yol.id)); // durum paneli: İlayda (#10)
     cizgi.addTo(yolKatmani);
   }
 
@@ -62,16 +64,38 @@
     satirlar.push(yer.nufus === null ? "Nüfus: veri yok" : `Nüfus: ${yer.nufus}`);
     if (yer.hastane) satirlar.push("Hastane var");
     isaret.bindPopup(popup(yer.ad, satirlar));
+    isaret.on("click", () => window.yerlesimSecildi?.(yer.id)); // detay paneli: İlayda (#8)
     isaret.addTo(yerlesimKatmani);
   }
 
-  async function haritayiCiz() {
-    const veri = await api("/harita");
-    yolKatmani.clearLayers();
-    yerlesimKatmani.clearLayers();
-    veri.yollar.forEach(yolCiz); // önce yollar, noktalar üstte kalsın
-    veri.yerlesimler.forEach(yerlesimCiz);
+  function lejantCiz() {
+    const durumlar = Object.keys(RENK).map((d) => {
+      const cizgi = d === "kapali" ? "dashed" : "solid";
+      return `<div><i class="lejant-cizgi" style="border-top: 5px ${cizgi} ${RENK[d]}"></i>${DURUM_ADI[d]} yol</div>`;
+    });
+    document.getElementById("lejant").innerHTML = durumlar.join("") +
+      `<div><i class="lejant-merkez">H</i>İlçe merkezi (hastane)</div>
+       <div><i class="lejant-koy"></i>Köy</div>`;
   }
 
-  haritayiCiz().catch((hata) => console.error("Harita verisi yüklenemedi:", hata));
+  let sonIstek = 0; // art arda yenilemede geç gelen eski cevabı yok saymak için
+
+  // Durum değişince İlayda'nın formu bunu çağırır: harita ve yol tablosu birlikte tazelenir.
+  window.haritayiYenile = async () => {
+    const istek = ++sonIstek;
+    window.yollariYenile?.();
+    try {
+      const veri = await api("/harita");
+      if (istek !== sonIstek) return;
+      yolKatmani.clearLayers();
+      yerlesimKatmani.clearLayers();
+      veri.yollar.forEach(yolCiz); // önce yollar, noktalar üstte kalsın
+      veri.yerlesimler.forEach(yerlesimCiz);
+    } catch (hata) {
+      console.error("Harita verisi yüklenemedi:", hata);
+    }
+  };
+
+  lejantCiz();
+  window.haritayiYenile();
 })();

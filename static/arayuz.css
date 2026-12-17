@@ -8,3 +8,10 @@
 
 /* Harita işaretleri (#14) */
 .hastane-ikon { background: #fff; color: #c62828; border: 3px solid #c62828; border-radius: 50%; font-weight: 700; line-height: 20px; text-align: center; }
+
+/* Lejant (#15) */
+#lejant:not(:empty) { background: #fff; padding: 8px 12px; border-radius: 4px; box-shadow: 0 1px 5px #0006; font-size: 13px; line-height: 1.7; }
+#lejant i { display: inline-block; vertical-align: middle; margin-right: 8px; font-style: normal; }
+.lejant-cizgi { width: 28px; }
+.lejant-merkez { width: 18px; height: 18px; margin-left: 5px; border: 2px solid #c62828; border-radius: 50%; color: #c62828; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+.lejant-koy { width: 12px; height: 12px; margin-left: 8px; border-radius: 50%; background: #0f3b66; }
