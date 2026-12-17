@@ -56,3 +56,20 @@ def yol_getir(yol_id: str, db=Depends(get_db)):
     """Tek yolu uç yerleşim adlarıyla döner; yoksa 404."""
     get_yol_or_404(db, yol_id)
     return dict(db.execute(YOL_SORGUSU + " WHERE y.id = ?", (yol_id,)).fetchone())
+
+
+@router.get("/harita")
+def harita_verisi(db=Depends(get_db)):
+    """Haritayı tek istekle çizmek için tüm yerleşimler ve uç koordinatlarıyla tüm yollar."""
+    yerlesimler = db.execute("SELECT * FROM yerlesimler ORDER BY id").fetchall()
+    yollar = db.execute(
+        """
+        SELECT y.*, b.ad AS baslangic_ad, b.lat AS baslangic_lat, b.lon AS baslangic_lon,
+                    s.ad AS bitis_ad,     s.lat AS bitis_lat,     s.lon AS bitis_lon
+        FROM yollar y
+        JOIN yerlesimler b ON b.id = y.baslangic
+        JOIN yerlesimler s ON s.id = y.bitis
+        ORDER BY y.id
+        """
+    ).fetchall()
+    return {"yerlesimler": satirlar(yerlesimler), "yollar": satirlar(yollar)}

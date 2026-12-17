@@ -1,7 +1,132 @@
-/* Ertuğrul'un stilleri (#12, #14, #15). Ortak style.css'ten sonra yüklenir, o dosyaya dokunmaz. */
+/* Ertuğrul'un stilleri (#12, #14, #15) ve ortak görünüm.
+   style.css'ten sonra yüklenir: o dosyaya dokunmadan görünümü değiştirir. */
 
-/* Yollar sekmesi (#12) */
-#sekme-yollar .filtreler { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 12px; }
-#sekme-yollar .tiklanir { cursor: pointer; }
-#sekme-yollar .tiklanir:hover { background: #eef2f7; }
+/* Overpass, karayolu tabelalarındaki yazı tipinden türetilmiştir. Yüklenmezse sistem yazı tipi kullanılır. */
+@import url("https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap");
+
+:root {
+  --kar: #f2f6f8;      /* zemin */
+  --buz: #d3dfe5;      /* çizgi ve kenarlık */
+  --gece: #14303b;     /* yazı ve başlık çubuğu */
+  --sis: #516a75;      /* ikincil yazı */
+  --gol: #0b6685;      /* seçim ve odak (Van Gölü) */
+  --ust: 56px;         /* başlık çubuğu yüksekliği */
+  --panel: 340px;      /* yol paneli genişliği */
+}
+
+/* ---------- Ortak ---------- */
+body { margin: 0; font: 16px/1.45 Overpass, system-ui, sans-serif; color: var(--gece); background: var(--kar); }
+/* :where özgüllüğü sıfırdır, herkes kendi kuralıyla kolayca ezebilir. */
+:where(button, input, select, textarea) { font: inherit; font-size: 15px; color: inherit; background: #fff; border: 1px solid #8ba1ab; border-radius: 4px; padding: 7px 10px; }
+:where(button) { cursor: pointer; }
+:where(button):hover { border-color: var(--gece); }
+:focus-visible { outline: 3px solid var(--gol); outline-offset: 2px; }
+.panel { display: none; padding: 20px 24px; }
+.panel.aktif { display: block; }
+
+header { display: flex; align-items: stretch; gap: 32px; height: var(--ust); padding: 0 20px; background: var(--gece); color: #fff; }
+header h1 { margin: 0; align-self: center; font-size: 21px; font-weight: 800; white-space: nowrap; }
+nav { display: flex; gap: 0; }
+.sekme { background: none; color: #c9d8df; border: 0; border-bottom: 4px solid transparent; border-radius: 0; padding: 4px 14px 0; }
+.sekme:hover { color: #fff; }
+.sekme.aktif { background: none; color: #fff; font-weight: 600; border-bottom-color: #fff; }
+.sekme:focus-visible { outline-color: #fff; outline-offset: -4px; }
+
+table { border-collapse: collapse; width: 100%; background: #fff; }
+th, td { border: 0; border-bottom: 1px solid var(--buz); padding: 8px 12px; text-align: left; }
+th { background: #e4ecf0; font-weight: 600; }
+
+#yan-panel { position: fixed; top: var(--ust); right: 0; width: 380px; max-width: 100%; height: calc(100vh - var(--ust)); overflow: auto; background: #fff; border-left: 1px solid var(--buz); box-shadow: -6px 0 20px #14303b26; padding: 16px 20px; z-index: 1100; }
+#yan-panel-kapat { float: right; font-size: 22px; line-height: 1; border: 0; background: none; }
+
+/* Sağ panel dar olduğu için İlayda'nın tabloları daha sıkı. Renkleri ve rozetleri style.css'ten gelir. */
+#yan-panel h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.2; }
+#yan-panel h3 { margin: 20px 0 8px; font-size: 16px; }
+#yan-panel table { font-size: 14px; }
+#yan-panel :is(th, td) { padding: 7px 6px; }
+
+/* ---------- Harita sekmesi (#14, #15) ---------- */
+#sekme-harita { padding: 0; position: relative; height: calc(100vh - var(--ust)); }
+#sekme-harita.aktif { display: flex; }
+#harita { flex: 1; min-width: 0; height: auto; font-family: inherit; background: #dfe8ec; }
+#harita .leaflet-tile-pane { filter: grayscale(.75) brightness(1.06); } /* yollar zeminden öne çıksın */
+
+#yol-paneli { flex: 0 0 var(--panel); display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid var(--buz); }
+#yol-ozeti { margin: 20px 20px 14px; font-size: 25px; font-weight: 800; line-height: 1.15; }
+#yol-hata { margin: 0 20px 12px; color: #b3261e; font-weight: 600; }
+#yol-hata:empty { display: none; }
+#durum-dugmeleri { display: flex; gap: 8px; margin: 0 20px 12px; }
+.durum-dugmesi { flex: 1; display: flex; flex-direction: column; padding: 8px 10px 6px; text-align: left; line-height: 1.2; border: 1px solid var(--buz); border-top: 5px solid var(--renk); }
+.durum-dugmesi b { font-size: 22px; font-weight: 800; }
+.durum-dugmesi span { font-size: 14px; }
+.durum-dugmesi[aria-pressed="true"] { background: var(--gece); border-color: var(--gece); border-top-color: var(--renk); color: #fff; }
+#yol-ara { margin: 0 20px 12px; }
+#yol-listesi { flex: 1; overflow: auto; border-top: 1px solid var(--buz); }
+#yol-listesi .bos { margin: 20px; color: var(--sis); }
+
+.yol-satiri { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 20px; text-align: left; border: 0; border-bottom: 1px solid var(--buz); border-radius: 0; }
+.yol-satiri:hover { background: var(--kar); }
+.yol-satiri[aria-current="true"] { background: #dcebf1; }
+.yol-satiri:focus-visible { outline-offset: -3px; }
+.yol-bilgi { flex: 1; min-width: 0; line-height: 1.3; }
+.yol-bilgi b { display: block; font-weight: 600; }
+.yol-bilgi span { font-size: 14px; color: var(--sis); }
+.yol-durumu { font-size: 14px; }
+.yol-satiri:not([data-durum="acik"]) .yol-durumu { font-weight: 800; }
+
+/* Kar direği: kapalı yol hem listede hem haritada kırmızı-beyaz çizgilidir. */
+.direk { flex: 0 0 7px; align-self: stretch; border-radius: 2px; background: var(--renk); }
+[data-durum="kapali"] > .direk { background: repeating-linear-gradient(var(--renk) 0 8px, #fff 8px 13px); box-shadow: 0 0 0 1px var(--renk); }
+
+.hastane-ikon { background: #fff; color: var(--gece); border: 3px solid var(--gece); border-radius: 5px; font-weight: 800; line-height: 20px; text-align: center; }
+.yer-adi { background: none; border: 0; box-shadow: none; padding: 0; color: var(--gece); font-size: 14px; font-weight: 800; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
+.yer-adi::before { display: none; }
+.yer-adi-koy { display: none; font-size: 13px; font-weight: 600; }
+.koy-adlari .yer-adi-koy { display: block; }
+.leaflet-popup-content { font-size: 14px; line-height: 1.5; }
+.leaflet-popup-content strong { font-size: 15px; }
+
+#lejant { position: absolute; left: calc(var(--panel) + 12px); bottom: 12px; z-index: 1000; display: flex; flex-wrap: wrap; gap: 4px 16px; max-width: calc(100% - var(--panel) - 260px); padding: 7px 12px; background: #fff; border: 1px solid var(--buz); border-radius: 4px; font-size: 14px; }
+#lejant:empty { display: none; }
+#lejant span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+#lejant i { font-style: normal; }
+.lejant-cizgi { width: 26px; height: 6px; background: var(--renk); }
+.lejant-cizgi[data-durum="kapali"] { background: repeating-linear-gradient(90deg, var(--renk) 0 7px, #fff 7px 10px); }
+.lejant-merkez { width: 18px; height: 18px; border: 2px solid var(--gece); border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 15px; text-align: center; }
+.lejant-koy { width: 11px; height: 11px; border-radius: 50%; background: var(--gece); }
+
+/* ---------- Yollar sekmesi (#12) ---------- */
+#sekme-yollar .filtreler { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
+#sekme-yollar label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; font-weight: 600; }
+#sekme-yollar label :is(input, select) { height: 38px; min-width: 130px; font-weight: 400; }
+#yol-temizle { height: 38px; }
+#yol-sayisi { margin-left: auto; align-self: end; padding-bottom: 7px; font-weight: 600; }
+#sekme-yollar .tablo-kutusu { max-height: calc(100vh - var(--ust) - 118px); overflow: auto; border: 1px solid var(--buz); }
+#sekme-yollar th { position: sticky; top: 0; padding: 0; }
+#sekme-yollar th button { width: 100%; padding: 9px 12px; border: 0; background: none; font-weight: 600; text-align: inherit; white-space: nowrap; }
+#sekme-yollar th button:focus-visible { outline-offset: -3px; }
+#sekme-yollar th[aria-sort="ascending"] button::after { content: " ▲"; }
+#sekme-yollar th[aria-sort="descending"] button::after { content: " ▼"; }
+#sekme-yollar :is(th, td):is(:nth-child(4), :nth-child(6)) { text-align: right; font-variant-numeric: tabular-nums; }
+#sekme-yollar tbody tr { cursor: pointer; }
+#sekme-yollar tbody tr:hover { background: var(--kar); }
+#sekme-yollar td:last-child { width: 1%; white-space: nowrap; }
+#sekme-yollar td button { padding: 3px 10px; font-size: 14px; }
+#sekme-yollar .yol-no { padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 #sekme-yollar .durum-hucre { color: #fff; font-weight: 600; }
+#sekme-yollar .durum-hucre[data-durum="riskli"] { color: var(--gece); } /* turuncuda beyaz yazı okunmuyor */
+
+/* ---------- Dar ekran ---------- */
+@media (max-width: 800px) {
+  header { gap: 12px; padding: 0 12px; }
+  header h1 { font-size: 17px; }
+  .sekme { padding: 4px 8px 0; }
+  .panel { padding: 16px 12px; }
+  #sekme-harita { height: auto; }
+  #sekme-harita.aktif { flex-direction: column-reverse; justify-content: flex-end; }
+  #harita { flex: none; height: 55vh; }
+  #yol-paneli { flex: none; border-right: 0; }
+  #yol-ara { font-size: 16px; }
+  #lejant { position: static; order: 1; max-width: none; border: 0; border-radius: 0; }
+  #sekme-yollar .tablo-kutusu { max-height: none; }
+}
