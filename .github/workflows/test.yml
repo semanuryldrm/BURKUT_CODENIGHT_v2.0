@@ -1,4 +1,4 @@
-# 2.7 CI: her push ve pull request'te testler otomatik çalışır.
+# 2.7 CI: her push ve pull request'te testler otomatik çalışır. 3.4: docker compose kontrolü.
 name: Testler
 
 on:
@@ -18,7 +18,22 @@ jobs:
           cache: pip
 
       - name: Bağımlılıkları kur
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          if [ -f ajan/requirements.txt ]; then pip install -r ajan/requirements.txt; fi
 
       - name: Testleri çalıştır
         run: pytest -v
+
+  # 3.4: docker compose dosyası geçerli mi, imajlar derleniyor mu
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker compose config
+        run: docker compose config -q
+
+      - name: İmajları derle
+        run: |
+          if [ -f ajan/main.py ]; then docker compose build; else docker compose build hava cekirdek; fi
