@@ -87,6 +87,7 @@ window.sadelestir = (metin) =>
       `Tip: ${yol.tip}`,
       `En yüksek rakım: ${yol.en_yuksek_rakim_m} m`,
       `Hava bölgesi: ${yol.hava_bolgesi}`,
+      ...(window.riskSatirlari?.(yol) ?? []), // 2.4 saat seçiliyse skor ve etkenler (saat.js)
     ]), balonAyari());
     cizgi.on("click", () => yolSec(yol.id, false));
     cizgi.zemin.addTo(yolKatmani);
@@ -223,7 +224,10 @@ window.sadelestir = (metin) =>
       if (istek !== sonIstek) return;
       hataKutusu.textContent = "";
       const ilkAcilis = yollar.length === 0;
-      yollar = veri.yollar;
+      // 2.4: saat seçiliyse durumlar risk motorundan gelir (saat.js), yoksa elle girilen durum.
+      const saatli = window.saatliDurumlar ? await window.saatliDurumlar(veri.yollar) : veri.yollar;
+      if (istek !== sonIstek) return;
+      yollar = saatli;
       yolKatmani.clearLayers();
       yerlesimKatmani.clearLayers();
       // Açık yollar önce çizilir; riskli ve kapalı olanlar üstte kalır.
