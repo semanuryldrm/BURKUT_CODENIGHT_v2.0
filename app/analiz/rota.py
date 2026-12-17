@@ -7,7 +7,13 @@ Yöntem: kaynaktan Dijkstra. Kuyruktan hep en ucuz yerleşim çıkar, bu yüzden
 çıkan ilk hastane en düşük maliyetli hastanedir ve arama orada biter.
 """
 import heapq
+import sqlite3
 from collections import defaultdict
+
+try:
+    from app.analiz.risk import tum_yollar_risk
+except ModuleNotFoundError:  # İlayda'nın risk motoru (#29) gelene kadar elle girilen durum kullanılır
+    tum_yollar_risk = None
 
 GECEBILDIGI_DURUMLAR = {
     "standart": {"acik"},
@@ -62,3 +68,20 @@ def _geri_izle(onceki: dict, kaynak: str, hedef: str) -> tuple[list[str], list[s
         yollar.append(yol_id)
         guzergah.append(onceki_yer)
     return yollar[::-1], guzergah[::-1]
+
+
+def rota_bul(db: sqlite3.Connection, kaynak: str, arac: str, saat: int | None) -> dict:
+    """Veritabanındaki yollarla rotayı hesaplar.
+
+    saat verilirse yolların o saatteki risk durumu, verilmezse elle girilen durumu kullanılır.
+    """
+    yollar = [dict(r) for r in db.execute("SELECT * FROM yollar")]
+    if saat is not None and tum_yollar_risk is not None:
+        durumlar = {r["yol_id"]: r["durum"] for r in tum_yollar_risk(db, saat)}
+        for yol in yollar:
+            yol["durum"] = durumlar[yol["id"]]
+
+    adlar = {r["id"]: r["ad"] for r in db.execute("SELECT id, ad FROM yerlesimler")}
+    hastaneler = {r["id"] for r in db.execute("SELECT id FROM yerlesimler WHERE hastane = 1")}
+    rota = en_yakin_hastane(yollar, hastaneler, kaynak, arac)
+    return {**rota, "hedef_ad": adlar.get(rota["hedef"])}
