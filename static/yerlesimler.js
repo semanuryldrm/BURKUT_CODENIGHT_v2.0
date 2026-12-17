@@ -97,4 +97,66 @@
 
   ilceleriYukle();
   listeyiYukle();
+
+  // ---------- #8: Yerleşim detay paneli ----------
+  const panel = document.getElementById("yan-panel");
+  const detay = document.getElementById("yerlesim-detay");
+
+  window.yerlesimSecildi = async (id) => {
+    // Panelde son seçilen neyse o kalsın: cevap gelene kadar başka bir şeye
+    // tıklandıysa eski cevap çizilmez. (durum.js de aynı alanı kullanır.)
+    const secim = (panel.dataset.secim = "yerlesim:" + id);
+    panel.hidden = false;
+    document.getElementById("durum-paneli").innerHTML = "";
+    detay.textContent = "Yükleniyor…";
+
+    try {
+      const y = await api("/yerlesimler/" + encodeURIComponent(id));
+      if (panel.dataset.secim !== secim) return;
+
+      const rozet = (durum) =>
+        `<span class="rozet" style="background:${RENK[durum]}">${DURUM_ADI[durum]}</span>`;
+
+      detay.innerHTML = `
+        <h2>${htmlTemizle(y.ad)}</h2>
+        <p>${TUR_ADI[y.tur]} · ${htmlTemizle(y.ilce)} · ${y.rakim_m} m
+          ${y.nufus != null ? ` · Nüfus ${y.nufus}` : ""}${y.hastane ? " · Hastane var" : ""}</p>
+        <h3>Bağlı yollar (${y.bagli_yollar.length})</h3>
+        <table>
+          <tr><th>Yol</th><th>Güzergâh</th><th>Km</th><th>Durum</th></tr>
+          ${y.bagli_yollar
+            .map(
+              (yol) => `
+              <tr class="tiklanir" data-yol="${htmlTemizle(yol.id)}">
+                <td>${htmlTemizle(yol.id)}</td>
+                <td>${htmlTemizle(yol.baslangic_ad)} – ${htmlTemizle(yol.bitis_ad)}</td>
+                <td>${yol.uzunluk_km}</td><td>${rozet(yol.durum)}</td>
+              </tr>`
+            )
+            .join("")}
+        </table>
+        <h3>Komşu yerleşimler</h3>
+        <table>
+          <tr><th>Yerleşim</th><th>Yol</th><th>Durum</th></tr>
+          ${y.komsular
+            .map(
+              (k) => `
+              <tr class="tiklanir" data-yerlesim="${htmlTemizle(k.id)}">
+                <td>${htmlTemizle(k.ad)}</td><td>${htmlTemizle(k.yol_id)}</td>
+                <td>${rozet(k.durum)}</td>
+              </tr>`
+            )
+            .join("")}
+        </table>`;
+    } catch (e) {
+      if (panel.dataset.secim === secim) detay.textContent = "Detay yüklenemedi: " + e.message;
+    }
+  };
+
+  // Yola tıklayınca durum paneli, komşuya tıklayınca o yerleşimin detayı açılır.
+  detay.addEventListener("click", (olay) => {
+    const satir = olay.target.closest("tr");
+    if (satir?.dataset.yol) window.yolSecildi?.(satir.dataset.yol);
+    else if (satir?.dataset.yerlesim) window.yerlesimSecildi(satir.dataset.yerlesim);
+  });
 })();
