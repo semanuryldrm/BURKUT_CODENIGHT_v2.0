@@ -121,6 +121,14 @@ tests/                 pytest testleri (her ister için)
 |---|---|
 | S1 – Fırtına uyarısı | Kapanışlar sisteme aktarıldı (durum geçmişinde "AKOM"). Hastaneye ulaşımı kalmayan köyler: K03, K04, K05, K08 · toplam nüfus **915**. `python -m app.analiz.s1` |
 
+## Git akışı (Modül 2, ister 2.6)
+
+- `main`: teslim edilen kararlı sürüm (Render buradan yayınlar). `dev`: ortak geliştirme dalı ve varsayılan branch.
+- Her iş kendi `feature/<ister>-<kısa-ad>` branch'inde yapılır (ör. `feature/2.2-risk-motoru`) ve **dev'e Pull Request** ile birleştirilir; gece sonunda `dev → main` tek PR.
+- Her PR'da CI (GitHub Actions) testleri çalıştırır; PR şablonu kart, test ve hedef branch kontrolü ister.
+- Commit mesajları ister numarasıyla başlar (ör. `2.1 GET /hava: ilçe ve saat filtresi`).
+- `main` için "PR zorunlu" kuralı tanımlı; ücretsiz planda private repoda GitHub bu kuralı zorlamadığı için takım kuralı olarak uygulanır.
+
 ## Değerlendiriciye not
 
 - **Canlı demo:** https://kis-kalkani.onrender.com (ilk açılış ~1 dk sürebilir)
