@@ -1,5 +1,7 @@
 # Kış Kalkanı – Takım Bürküt
 
+[![Testler](https://github.com/semanuryldrm/BURKUT_CODENIGHT_v2.0/actions/workflows/test.yml/badge.svg)](https://github.com/semanuryldrm/BURKUT_CODENIGHT_v2.0/actions/workflows/test.yml)
+
 Bitlis'te kar, tipi ve buzlanma köy yollarını saatler içinde kapatabilir. **Kış Kalkanı**, Bitlis'in
 köylerini ve yollarını tanıyan, yol durumlarını haritada renkli gösteren, yetkilinin yol durumunu
 gerekçesiyle değiştirip geçmişini tutabildiği ve hastaneye ulaşımı kesilen köyleri bulan bir
