@@ -7,7 +7,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from ajan import cekirdek, cozumleyici
+from ajan import cekirdek, cevap, cozumleyici
+from ajan.cevap import uydurmalar
 from ajan.cozumleyici import arac_bul, saat_bul
 from ajan.main import app
 
@@ -221,3 +222,66 @@ def test_claude_hata_verirse_kurala_duser(ajan, monkeypatch):
     c = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()
     assert c["cozumleme"]["yontem"] == "kural"
     assert any("kural tabanlıya geçildi" in a for a in c["adimlar"])
+
+
+# ---------- #52 Cevap ve sayı doğrulama (3.3) ----------
+
+KOZ = {"kaynak": "K06", "kaynak_ad": "Taşlıyamaç", "arac": "4x4", "saat": 10, "yontem": "kural"}
+
+
+@pytest.mark.parametrize("metin,hatali", [
+    ("Mutki'ye 17 birim maliyetle, Y18 ve Y17 üzerinden ulaşılır.", []),
+    ("Saat 10:00'da 4x4 ile Mutki'ye 17 birimle gidilir; Y20 riskli (skor 4).", []),
+    ("Mutki'ye 15 birim maliyetle ulaşılır.", ["15"]),           # uydurma maliyet
+    ("Y21 üzerinden Mutki'ye 17 birimle gidilir.", ["Y21"]),     # rotada olmayan yol
+])
+def test_uydurma_sayi_ve_kod_yakalanir(metin, hatali):
+    assert uydurmalar(metin, ROTA_K06, KOZ) == hatali
+
+
+def claude_metin_yazsin(monkeypatch, metin):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(cozumleyici, "claude_coz", lambda soru, adim: cozumleyici.kural_coz(soru, adim))
+    monkeypatch.setattr(cevap, "claude_cevap", lambda rota, coz: metin)
+
+
+def test_claude_metni_dogruysa_kullanilir(ajan, monkeypatch):
+    claude_metin_yazsin(monkeypatch, "Ambulans Y18 ve Y17 üzerinden Mutki'ye 17 birim maliyetle ulaşır.")
+    c = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()
+    assert c["cevap"] == "Ambulans Y18 ve Y17 üzerinden Mutki'ye 17 birim maliyetle ulaşır."
+    assert c["cevap_yontemi"] == "llm"
+
+
+def test_uydurma_sayili_claude_metni_reddedilir(ajan, monkeypatch):
+    claude_metin_yazsin(monkeypatch, "Ambulans Mutki'ye 12 birim maliyetle, 9 dakikada ulaşır.")
+    c = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()
+    assert c["cevap"] == "Mutki (MUT) hastanesine 17 birim maliyetle ulaşılır."
+    assert c["cevap_yontemi"] == "şablon"
+    assert any("reddedildi" in a and "12" in a for a in c["adimlar"])
+
+
+def test_sayilar_yalniz_motordan(ajan, sahte):
+    """Cevaptaki maliyet ve rota, çekirdeğin döndürdüğü değerlerle birebir aynı."""
+    c = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()
+    assert (c["maliyet"], c["rota"], c["hedef"]) == (17.0, ["Y18", "Y17"], "MUT")
+    assert uydurmalar(c["cevap"], ROTA_K06, KOZ) == []
+
+
+def test_son_bilinen_hava_uyarisi(ajan, sahte):
+    sahte.rota_cevabi = {**ROTA_K06, "hava_verisi": "son bilinen", "hava_zamani": "2026-12-18T03:10"}
+    c = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()
+    assert c["hava_verisi"] == "son bilinen"
+    assert c["cevap"].startswith("Mutki (MUT) hastanesine 17 birim maliyetle ulaşılır.")
+    assert "Hava verisi alınamadı, son bilinen veri kullanıldı (son güncelleme: 2026-12-18T03:10)." in c["cevap"]
+
+
+def test_saat_yoksa_saat_gonderilmez_ve_belirtilir(ajan, sahte):
+    c = sor(ajan, "Taşlıyamaç'tan ambulans çıkarsa?").json()
+    assert sahte.rota_params() == [{"kaynak": "K06", "arac": "4x4"}]
+    assert "Saat belirtilmediği" in c["cevap"]
+
+
+def test_gerekce_bossa_aciklama(ajan, sahte):
+    sahte.rota_cevabi = {**ROTA_K06, "gerekce": []}
+    assert sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()["gerekce"] == [
+        "Rotayı etkileyen kapalı ya da riskli yol yok."]
