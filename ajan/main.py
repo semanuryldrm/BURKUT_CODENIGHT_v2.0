@@ -67,6 +67,11 @@ def sor(govde: Soru):
     try:
         coz = cozumleyici.coz(soru, adim)
         adim(f"çözümlendi ({coz['yontem']}): kaynak={coz['kaynak']}, arac={coz['arac']}, saat={coz['saat']}")
+        if coz["saat"] is None:
+            # Çekirdek /arac/rota saati zorunlu tutar: soruda saat yoksa şu anki saat kullanılır
+            # ve bu cevapta açıkça belirtilir.
+            coz["saat"], coz["saat_varsayilan"] = cozumleyici.varsayilan_saat(), True
+            adim(f"soruda saat yok, şu anki saat kullanıldı: {coz['saat']:02d}:00")
         rota, sure_ms = cekirdek.rota(coz["kaynak"], coz["arac"], coz["saat"])
         adim(f"çekirdek /arac/rota çağrıldı ({sure_ms} ms): {rota['sonuc']}")
         sonuc = cevap.olustur(soru, coz, rota, adim)

@@ -22,6 +22,9 @@ def sayi(x: float) -> str:
 
 
 def sablon_cevap(rota: dict, coz: dict) -> str:
+    if rota["sonuc"] == "ULAŞILDI" and not rota.get("yollar"):
+        # Kaynak zaten hastanesi olan bir ilçe merkezi: yola çıkmaya gerek yok.
+        return f"{rota['hedef_ad']} ({rota['hedef']}) zaten hastanesi olan bir merkez; yola çıkmaya gerek yok."
     if rota["sonuc"] == "ULAŞILDI":
         return f"{rota['hedef_ad']} ({rota['hedef']}) hastanesine {sayi(rota['maliyet'])} birim maliyetle ulaşılır."
     return f"{coz['kaynak_ad']} ({coz['kaynak']}) yerleşiminden {coz['arac']} araçla hiçbir hastaneye ulaşılamaz."
@@ -96,8 +99,8 @@ def olustur(soru: str, coz: dict, rota: dict, adim) -> dict:
     metin, yontem = cevap_yaz(rota, coz, adim)
 
     # Bu ekler sonradan eklenir: doğrulanmış metne tarih/saat gibi yeni sayılar sokmaz.
-    if coz["saat"] is None:
-        metin += " Saat belirtilmediği için yolların elle girilen durumu kullanıldı."
+    if coz.get("saat_varsayilan"):
+        metin += f" Soruda saat belirtilmediği için şu anki saat ({coz['saat']:02d}:00) kullanıldı."
     hava = rota.get("hava_verisi", "güncel")
     if hava == "son bilinen":
         zaman = rota.get("hava_zamani")

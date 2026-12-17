@@ -12,6 +12,7 @@ import difflib
 import os
 import re
 import unicodedata
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from pydantic import BaseModel
@@ -30,6 +31,15 @@ DURAK = {"saat", "sabah", "ogle", "oglen", "ogleden", "sonra", "aksam", "gece", 
          "yakin", "rota", "icin", "eger", *ARAC_4X4, *ARAC_STANDART}
 # Taşlıyamaç'tan, Gölkenarından... -> kök
 HAL_EKLERI = ("ndan", "nden", "dan", "den", "tan", "ten", "daki", "deki", "da", "de", "ta", "te", "ya", "ye")
+
+
+TURKIYE = timezone(timedelta(hours=3))  # Türkiye yıl boyu UTC+3 (konteynerde tzdata gerekmez)
+KOD = re.compile(r"\b([A-Za-z]{1,3}\d{1,2})\b")  # K06, k6, Y18 gibi kodlar
+
+
+def varsayilan_saat() -> int:
+    """Soruda saat yoksa kullanılan saat: Türkiye'de şu anki saat (0-23)."""
+    return datetime.now(TURKIYE).hour
 
 
 class CozumlemeHatasi(Exception):
@@ -82,6 +92,7 @@ def yerlesim_adaylari(soru: str) -> list[str]:
     1) kesme işaretli kelimeler (Taşlıyamaç'tan), 2) büyük harfli kelime çiftleri ve kelimeler,
     3) diğer uzun kelimeler. Her birinin hal eki atılmış hâli de denenir."""
     soru = soru.replace("’", "'")
+    kodlar = [k.upper() for k in KOD.findall(soru) if k.lower() != "4x4"]  # "K09" gibi yerleşim kodu
     kelimeler = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", soru)
     kesmeli = [k.split("'")[0] for k in kelimeler if "'" in k]
     duz = [k.split("'")[0] for k in kelimeler]
@@ -89,7 +100,7 @@ def yerlesim_adaylari(soru: str) -> list[str]:
     ciftler = [f"{a} {b}" for a, b in zip(duz, duz[1:]) if a[0].isupper() and b[0].isupper()]
     digerleri = [k for k in duz if len(k) >= 4]
 
-    adaylar = []
+    adaylar = list(kodlar)
     for kelime in kesmeli + ciftler + buyuk + digerleri:
         if sadelestir(kelime) in DURAK:
             continue
@@ -102,8 +113,11 @@ def yerlesim_adaylari(soru: str) -> list[str]:
     return list(dict.fromkeys(adaylar))  # sırayı koruyarak tekrarları at
 
 
-def benziyor_mu(aday: str, ad: str) -> bool:
-    """Çekirdeğin "en yakın ad" eşleşmesi alakasız bir kelimeye yer döndürmesin diye kontrol."""
+def benziyor_mu(aday: str, ad: str, kod: str | None = None) -> bool:
+    """Çekirdeğin "en yakın ad" eşleşmesi alakasız bir kelimeye yer döndürmesin diye kontrol.
+    Yerleşim koduyla sorulduysa ("K09") kod eşleşmesi yeterlidir."""
+    if kod is not None and aday.upper() == kod.upper():
+        return True
     a, b = sadelestir(aday), sadelestir(ad)
     return a == b or a in b.split() or difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
 
@@ -114,7 +128,7 @@ def yerlesim_bul(adaylar: list[str], adim) -> dict:
             yer, sure = cekirdek.yerlesim_bul(aday)
         except cekirdek.BulunamadiHatasi:
             continue
-        if benziyor_mu(aday, yer["ad"]):
+        if benziyor_mu(aday, yer["ad"], yer.get("id")):
             adim(f"çekirdek /arac/yerlesim-bul çağrıldı ({sure} ms): {aday} -> {yer['id']} {yer['ad']}")
             return yer
     raise CozumlemeHatasi(f'Yerleşim bulunamadı. Soruda bir köy ya da ilçe adı geçmeli. Örnek: "{ORNEK_SORU}"')
