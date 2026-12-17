@@ -32,9 +32,12 @@ Veriyi elle yeniden yüklemek (yol durumlarını JSON'daki haline döndürmek) i
 
 ## Canlı demo
 
-Render ücretsiz planında `render.yaml` ile çalışır (Render → New → Blueprint → bu repo).
-Ücretsiz planda servis 15 dk boşta kalınca uyur; ilk açılış ~1 dk sürebilir. Yeniden
-başlatmada veritabanı sıfırlanır ve JSON'lardan otomatik yeniden yüklenir.
+**https://kis-kalkani.onrender.com** · Swagger: https://kis-kalkani.onrender.com/docs
+
+Render ücretsiz planında `render.yaml` ile çalışır. Servis 15 dk boşta kalınca uyur; ilk açılış
+~1 dk sürebilir. Yeniden başlatmada veritabanı sıfırlanır ve JSON'lardan otomatik yeniden yüklenir.
+
+![Harita ekranı](docs/ekran-harita.jpg)
 
 ## Arayüz
 
@@ -118,6 +121,7 @@ tests/                 pytest testleri (her ister için)
 
 ## Değerlendiriciye not
 
+- **Canlı demo:** https://kis-kalkani.onrender.com (ilk açılış ~1 dk sürebilir)
 - **Kurulum:** `pip install -r requirements.txt` → `uvicorn app.main:app --reload` → http://localhost:8000 (Swagger: `/docs`). İlk açılışta SQLite veritabanı oluşur ve JSON'lar otomatik yüklenir.
 - **Testler:** `pytest -v`, her ister için toplam 31 test.
 - **Hata kodları:** tüm hatalar `{"hata": ...}` biçiminde. Olmayan yol 404, geçersiz durum/filtre 400 (FastAPI'nin varsayılan 422'si 400'e çevrildi).
