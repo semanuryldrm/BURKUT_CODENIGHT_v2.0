@@ -30,6 +30,12 @@ uvicorn app.main:app --reload
 Veriyi elle yeniden yüklemek (yol durumlarını JSON'daki haline döndürmek) için:
 `python -m app.import_data`
 
+## Canlı demo
+
+Render ücretsiz planında `render.yaml` ile çalışır (Render → New → Blueprint → bu repo).
+Ücretsiz planda servis 15 dk boşta kalınca uyur; ilk açılış ~1 dk sürebilir. Yeniden
+başlatmada veritabanı sıfırlanır ve JSON'lardan otomatik yeniden yüklenir.
+
 ## Arayüz
 
 | Sekme | Ne yapar |

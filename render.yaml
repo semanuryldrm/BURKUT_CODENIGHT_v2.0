@@ -1,0 +1,15 @@
+# Render Blueprint: canlı demo (ücretsiz plan)
+# Render → New → Blueprint → bu repoyu seç. Ayrıntı: README "Canlı demo" bölümü.
+services:
+  - type: web
+    name: kis-kalkani
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /saglik
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
