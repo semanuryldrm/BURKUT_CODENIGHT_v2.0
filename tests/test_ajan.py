@@ -1,0 +1,142 @@
+"""Ajan servisi testleri (Modül 3).  Sorumlu: Ertuğrul (#50, #51, #52)
+
+Çekirdek servis taklit edilir (httpx.MockTransport): testler çekirdeği çalıştırmadan koşar.
+Sahte çekirdeğin cevapları plan bölüm 2'deki kabul örneğiyle aynıdır.
+"""
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from ajan import cekirdek
+from ajan.main import app
+
+ANAHTAR = "test-anahtari"
+YERLESIMLER = [{"id": "K06", "ad": "Taşlıyamaç", "tur": "koy"},
+               {"id": "K09", "ad": "Gölkenarı", "tur": "koy"},
+               {"id": "K12", "ad": "Süphanaltı", "tur": "koy"},
+               {"id": "M", "ad": "Bitlis Merkez", "tur": "merkez"}]
+ROTA_K06 = {
+    "sonuc": "ULAŞILDI", "hedef": "MUT", "hedef_ad": "Mutki", "maliyet": 17.0,
+    "yollar": ["Y18", "Y17"], "guzergah": ["K06", "K07", "MUT"],
+    "gerekce": [{"yol_id": "Y20", "durum": "riskli", "skor": 4, "neden": "Y20 riskli (skor 4), bu yüzden daha pahalı"}],
+    "hava_verisi": "güncel", "hava_zamani": None,
+}
+ULASILAMAZ = {"sonuc": "ULAŞILAMAZ", "hedef": None, "hedef_ad": None, "maliyet": None, "yollar": [],
+              "guzergah": [], "gerekce": [{"yol_id": "Y27", "durum": "kapali", "neden": "Y27 kapalı (skor 6)"}],
+              "hava_verisi": "güncel", "hava_zamani": None}
+
+
+def sade(metin):
+    """Çekirdeğin Türkçe harf normalizasyonunu taklit eder: Taşlıyamaç -> taslıyamac -> taslıyamac"""
+    for tr, en in zip("şçöüğıİ", "scougii"):
+        metin = metin.replace(tr, en)
+    return metin.lower()
+
+
+class SahteCekirdek:
+    """Çekirdeğin /health, /arac/yerlesim-bul ve /arac/rota uçlarını taklit eder."""
+
+    def __init__(self):
+        self.istekler = []
+        self.rota_cevabi = ROTA_K06
+
+    def __call__(self, istek: httpx.Request) -> httpx.Response:
+        self.istekler.append(istek)
+        if istek.url.path == "/health":
+            return httpx.Response(200, json={"durum": "ok", "servis": "cekirdek"})
+        if istek.headers.get("X-Servis-Anahtari") != ANAHTAR:
+            return httpx.Response(401, json={"hata": "Servis anahtarı geçersiz"})
+        if istek.url.path == "/arac/yerlesim-bul":
+            ad = sade(istek.url.params["ad"])
+            yer = next((y for y in YERLESIMLER if sade(y["ad"]) == ad), None)
+            return httpx.Response(200, json=yer) if yer else httpx.Response(404, json={"hata": "Yerleşim bulunamadı"})
+        if istek.url.path == "/arac/rota":
+            return httpx.Response(200, json=self.rota_cevabi)
+        return httpx.Response(404, json={"hata": "yok"})
+
+    def rota_params(self):
+        return [dict(i.url.params) for i in self.istekler if i.url.path == "/arac/rota"]
+
+
+@pytest.fixture
+def sahte(monkeypatch):
+    monkeypatch.setenv("SERVIS_ANAHTARI", ANAHTAR)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    s = SahteCekirdek()
+    monkeypatch.setattr(cekirdek, "TRANSPORT", httpx.MockTransport(s))
+    return s
+
+
+@pytest.fixture
+def ajan(sahte):
+    return TestClient(app)
+
+
+def sor(ajan, soru):
+    return ajan.post("/sor", json={"soru": soru})
+
+
+def test_health_cekirdek_ulasiliyor(ajan):
+    assert ajan.get("/health").json() == {"durum": "ok", "servis": "ajan", "cekirdek": "ulaşılıyor"}
+
+
+def test_kabul_ornegi_taslıyamac(ajan, sahte):
+    r = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?")
+    assert r.status_code == 200
+    c = r.json()
+    assert c["cevap"] == "Mutki (MUT) hastanesine 17 birim maliyetle ulaşılır."
+    assert c["rota"] == ["Y18", "Y17"]
+    assert c["gerekce"] == ["Y20 riskli (skor 4), bu yüzden daha pahalı"]
+    assert c["hava_verisi"] == "güncel"
+    assert c["cozumleme"] == {"kaynak": "K06", "arac": "4x4", "saat": 10, "yontem": "kural"}
+    assert sahte.rota_params() == [{"kaynak": "K06", "arac": "4x4", "saat": "10"}]
+    # her adım cevapta: soru -> çözümleme -> çekirdek -> cevap
+    assert c["adimlar"][0].startswith("soru alındı")
+    assert any(a.startswith("çekirdek /arac/rota çağrıldı") for a in c["adimlar"])
+    assert c["adimlar"][-1].startswith("cevap yazıldı")
+
+
+def test_her_istek_servis_anahtari_tasir(ajan, sahte):
+    sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans")
+    assert all(i.headers["X-Servis-Anahtari"] == ANAHTAR for i in sahte.istekler)
+
+
+def test_adimlar_loglanir(ajan, caplog):
+    with caplog.at_level("INFO", logger="ajan"):
+        istek_id = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()["istek_id"]
+    loglar = [k.getMessage() for k in caplog.records if k.name == "ajan"]
+    assert len(loglar) >= 4 and all(f"[{istek_id}]" in l for l in loglar)
+
+
+def test_ulasilamaz_cevabi(ajan, sahte):
+    sahte.rota_cevabi = ULASILAMAZ
+    c = sor(ajan, "Saat 03:00'te Süphanaltı'ndan araba çıkarsa?").json()
+    assert c["cevap"] == "Süphanaltı (K12) yerleşiminden standart araçla hiçbir hastaneye ulaşılamaz."
+    assert c["rota"] == [] and c["gerekce"] == ["Y27 kapalı (skor 6)"]
+
+
+def test_yerlesim_bulunamazsa_400(ajan):
+    r = sor(ajan, "Saat 10:00'da Ankara'dan ambulans çıkarsa?")
+    assert r.status_code == 400 and "Örnek" in r.json()["hata"]
+
+
+@pytest.mark.parametrize("govde", [{}, {"soru": "   "}])
+def test_bos_soru_400(ajan, govde):
+    assert ajan.post("/sor", json=govde).status_code == 400
+
+
+def test_cekirdek_kapali_503_ve_ajan_cokmez(monkeypatch):
+    def kapali(istek):
+        raise httpx.ConnectError("bağlantı reddedildi", request=istek)
+
+    monkeypatch.setattr(cekirdek, "TRANSPORT", httpx.MockTransport(kapali))
+    ajan = TestClient(app)
+    r = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans")
+    assert r.status_code == 503 and "ulaşılamıyor" in r.json()["hata"]
+    assert ajan.get("/health").json()["cekirdek"] == "ulaşılamıyor"
+
+
+def test_yanlis_anahtar_503(ajan, monkeypatch):
+    monkeypatch.setenv("SERVIS_ANAHTARI", "yanlis")
+    r = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans")
+    assert r.status_code == 503 and "anahtar" in r.json()["hata"]
