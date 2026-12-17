@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.common import hata_yoneticilerini_kaydet
 from app.import_data import gerekirse_ice_aktar
-from app.routers import durum, yerlesimler, yollar
+from app.routers import durum, gorevler, yerlesimler, yollar
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -35,6 +35,7 @@ hata_yoneticilerini_kaydet(app)  # {"hata": ...} formatı, 422 → 400 (#4)
 app.include_router(yerlesimler.router)  # İlayda (#5, #7)
 app.include_router(durum.router)        # İlayda (#9)
 app.include_router(yollar.router)       # Ertuğrul (#11, #13)
+app.include_router(gorevler.router)     # Sürpriz görevler (S1, ...)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
