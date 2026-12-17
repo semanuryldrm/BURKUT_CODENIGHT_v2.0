@@ -6,12 +6,32 @@ Bitlis'te kar, tipi ve buzlanma köy yollarını saatler içinde kapatabilir. **
 köylerini ve yollarını tanıyan, yol durumlarını haritada renkli gösteren, yetkilinin yol durumunu
 gerekçesiyle değiştirip geçmişini tutabildiği, saatlik hava verisinden her yolun riskini hesaplayan
 ve bir köyden en yakın hastaneye araç tipine göre güvenli rota bulan bir karar destek sistemidir.
+Operatörler sisteme doğal dilde soru da sorabilir: **karar ajanı** soruyu çözümler, risk ve rota
+motorunu araç olarak çağırır ve gerekçeli bir cevap döner.
 
-**Teknoloji:** Python · FastAPI · SQLite · Leaflet (düz HTML + JavaScript, build adımı yok)
+**Teknoloji:** Python · FastAPI · SQLite · Leaflet (düz HTML + JavaScript, build adımı yok) · Docker Compose
 
 **Takım:** Semanur YILDIRIM (@semanuryldrm) · İlayda ÖZTÜRK (@ilydozttrk) · Ertuğrul EVLİYAOĞLU (@ErTev)
 
-## Kurulum ve çalıştırma
+## Tek komutla (Docker, Modül 3)
+
+```bash
+cp .env.example .env        # isteğe bağlı: SERVIS_ANAHTARI'nı değiştir, ANTHROPIC_API_KEY ekle
+docker compose up --build
+```
+
+| Servis | Adres | Ne yapar |
+|---|---|---|
+| Çekirdek | http://localhost:8000 (arayüz, `/docs`, `/health`) | Veri + risk + rota + gerekçe, harita arayüzü |
+| Ajan | http://localhost:8001 (`POST /sor`, `/docs`, `/health`) | Doğal dil soruyu çözümler, çekirdeği araç olarak çağırır |
+| Hava | http://localhost:8002 (`/hava`, `/health`) | Saatlik hava verisi (çekirdek buradan alır) |
+
+```bash
+curl -X POST localhost:8001/sor -H "Content-Type: application/json" \
+     -d '{"soru": "Saat 10:00'"'"'da Taşlıyamaç'"'"'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?"}'
+```
+
+## Kurulum ve çalıştırma (Docker'sız)
 
 Gereksinim: Python 3.10+
 
@@ -36,12 +56,52 @@ Veriyi elle yeniden yüklemek (yol durumlarını JSON'daki haline döndürmek) i
 
 **https://kis-kalkani.onrender.com** · Swagger: https://kis-kalkani.onrender.com/docs
 
-Render ücretsiz planında `render.yaml` ile çalışır. Servis 15 dk boşta kalınca uyur; ilk açılış
-~1 dk sürebilir. Yeniden başlatmada veritabanı sıfırlanır ve JSON'lardan otomatik yeniden yüklenir.
+Modül 3 ile üç servis (`render.yaml` Blueprint, ücretsiz plan):
+
+| Servis | Adres |
+|---|---|
+| Çekirdek + arayüz | https://kis-kalkani.onrender.com |
+| Ajan | https://kis-kalkani-ajan.onrender.com (`POST /sor`, Swagger: `/docs`) |
+| Hava | https://kis-kalkani-hava.onrender.com (`/health`; `/hava` anahtar ister) |
+
+Servisler 15 dk boşta kalınca uyur; ilk istek ~1 dk sürebilir. Ajanı denemeden önce çekirdeği bir kez
+açmak iyi olur (uyuyan çekirdeğe ulaşamazsa ajan 503 döner, çökmez). Servis anahtarını Render üretir ve
+üç servise dağıtır. Yeniden başlatmada veritabanı sıfırlanır ve JSON'lardan otomatik yeniden yüklenir.
 
 ![Harita ekranı](docs/ekran-harita.jpg)
 
 ![Saat seçici: 21:00 hava riskine göre yollar](docs/ekran-saat-secici.jpg)
+
+## Karar ajanı (Modül 3)
+
+```
+Operatör ── POST /sor ──▶ AJAN (8001) ── /arac/* + X-Servis-Anahtari ──▶ ÇEKİRDEK (8000) ── /hava + anahtar ──▶ HAVA (8002)
+```
+
+Örnek cevap (`POST /sor`, gerçek çıktıdan kısaltılmış):
+
+```json
+{
+  "soru": "Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?",
+  "cevap": "Mutki (MUT) hastanesine 17 birim maliyetle ulaşılır.",
+  "rota": ["Y18", "Y17"],
+  "gerekce": ["Rotayı etkileyen kapalı ya da riskli yol yok."],
+  "hava_verisi": "güncel",
+  "guzergah": ["K06", "K07", "MUT"],
+  "cozumleme": {"kaynak": "K06", "arac": "4x4", "saat": 10, "yontem": "kural"},
+  "adimlar": ["soru alındı: ...", "çekirdek /arac/yerlesim-bul çağrıldı (… ms): Taşlıyamaç -> K06 Taşlıyamaç",
+              "çözümlendi (kural): kaynak=K06, arac=4x4, saat=10", "çekirdek /arac/rota çağrıldı (… ms): ULAŞILDI",
+              "cevap yazıldı (şablon)"]
+}
+```
+
+Aynı soru **standart** araçla sorulursa gerekçe dolar: `"Y19 riskli (skor 4: kar +1, rakım +1, toprak +2), standart araç geçemez"`.
+Hava servisi kapalıysa cevaba eklenir: `"Hava verisi alınamadı, son bilinen veri kullanıldı (son güncelleme: ...)"`, `"hava_verisi": "son bilinen"`.
+
+- **Çözümleme:** `ANTHROPIC_API_KEY` varsa Claude soruyu yapılandırılmış çıktıya (`yerlesim, arac, saat`) çevirir; yoksa ya da hata verirse kural tabanlı çözümleyici çalışır (`"yontem": "llm" | "kural"`). Sistem anahtarsız tam çalışır.
+- **Sayıları motor hesaplar:** maliyet, skor, durum ve yol listesi çekirdekten gelir. Claude cevap cümlesi yazarsa içindeki her sayı ve yol kodu motor verisiyle karşılaştırılır; tutmayan metin reddedilip şablona dönülür.
+- Soruda saat yoksa Türkiye'deki şu anki saat kullanılır ve cevapta belirtilir. Ambulans / 4x4 / arazi → 4x4; araba / otomobil / belirtilmemiş → standart.
+- Hatalar: çözümlenemeyen soru 400 (örnek soruyla), çekirdeğe ulaşılamazsa 503; ajan çökmez. Her adım istek kimliğiyle loglanır.
 
 ## Arayüz
 
@@ -71,6 +131,9 @@ Tüm hatalar `{"hata": "açıklama"}` biçiminde döner.
 | `GET /risk?saat=05` | Tüm yollar: risk skoru, etkenler, hesaplanan / elle girilen / nihai durum | 400 saat yok veya 0–23 dışı |
 | `GET /risk/{id}?saat=05` | Tek yolun o saatteki riski | 404 · 400 |
 | `GET /rota?kaynak=K06&arac=4x4&saat=07` | En yakın hastaneye en düşük maliyetli rota (Dijkstra). `arac`: standart \| 4x4; saat verilmezse elle girilen durum kullanılır | 404 olmayan yerleşim · 400 geçersiz araç/saat |
+| `GET /health` | Sağlık kontrolü (Docker healthcheck) | |
+| `GET /arac/yerlesim-bul?ad=` | Ajan aracı: adla yerleşim (Türkçe harf, ek ve yazım hatası toleranslı). **`X-Servis-Anahtari` ister** | 401 · 404 · 400 |
+| `GET /arac/rota?kaynak=&arac=&saat=` | Ajan aracı: rota + gerekçe + `hava_verisi`. **`X-Servis-Anahtari` ister** | 401 · 404 · 400 |
 | `POST /gorevler/s1/kapanislar` | S1: AKOM kapatma listesini uygular | 400 bilinmeyen yol |
 | `GET /analiz/ulasimsiz-koyler` | Hiçbir hastaneye ulaşımı kalmayan köyler ve toplam nüfus | |
 
@@ -111,11 +174,16 @@ app/
   db.py                SQLite bağlantısı ve şema
   import_data.py       JSON → veritabanı
   common.py            sabitler, 404/400 yardımcıları, hata formatı
-  routers/             yerlesimler.py · yollar.py (+ /rota) · durum.py · gorevler.py · hava.py · risk.py
-  analiz/              ulasim.py (BFS) · s1.py · risk.py (risk motoru) · rota.py (Dijkstra)
+  routers/             yerlesimler.py · yollar.py (+ /rota) · durum.py · gorevler.py · hava.py · risk.py · arac.py
+  analiz/              ulasim.py (BFS) · s1.py · risk.py (risk motoru) · rota.py (Dijkstra) · gerekce.py
+  guvenlik.py          servisler arası anahtar (X-Servis-Anahtari → 401)
+  hava_kaynagi.py      hava servisinden çek, alınamazsa son bilinen veri
+ajan/                  karar ajanı: main.py (/sor) · cozumleyici.py · cekirdek.py · cevap.py
+hava_servisi/          hava servisi: main.py (/hava, /health)
+docker/                cekirdek / ajan / hava Dockerfile'ları; docker-compose.yml kökte
 static/                index.html, harita.js, saat.js, yollar.js, yerlesimler.js, durum.js, vendor/leaflet
 data/                  yerlesimler.json, yollar.json, hava.json, ornek_testler.json, S1_kapatma_listesi.json
-tests/                 pytest: test_api.py, test_hava.py, test_risk.py, test_rota.py
+tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, ajan, hava_servisi
 .github/               workflows/test.yml (CI), pull_request_template.md
 ```
 
@@ -148,6 +216,18 @@ tests/                 pytest: test_api.py, test_hava.py, test_risk.py, test_rot
 
 `data/ornek_testler.json` içindeki 7 örneğin hepsi (5 risk + 2 rota) testlerde doğrulanır.
 
+### Modül 3 – Karar ajanı ve servisler
+
+| # | İster | Durum | Nerede |
+|---|---|---|---|
+| 3.1 | En az iki servis (çekirdek + ajan, ayrıca hava) ve paylaşılan anahtarla kimlik doğrulama | ✅ | `app/guvenlik.py`, `hava_servisi/`, `tests/test_guvenlik.py` |
+| 3.2 | Ajan soruyu çözümler, çekirdeği araç olarak çağırır, JSON döner (cevap, rota, gerekçe) | ✅ | `ajan/`, `app/routers/arac.py`, `app/analiz/gerekce.py` |
+| 3.3 | Sayıları yapay zekâ uydurmaz: motor hesaplar, metindeki sayılar doğrulanır | ✅ | `ajan/cevap.py`, `tests/test_ajan.py` |
+| 3.4 | `docker compose up` tek komut, her serviste `/health`, ajanın her adımı loglanır | ✅ | `docker-compose.yml`, `docker/`, CI `docker` işi |
+| 3.5 | Hava alınamazsa çökmez, son bilinen veriyle cevaplar ve belirtir | ✅ | `app/hava_kaynagi.py`, `tests/test_hava_servisi.py` |
+
+3.5 denemesi: `docker compose stop hava` → aynı soruyu sor → cevap gelir, `"hava_verisi": "son bilinen"` ve uyarı cümlesiyle.
+
 ### Sürpriz görevler
 
 | Görev | Sonuç |
@@ -164,9 +244,10 @@ tests/                 pytest: test_api.py, test_hava.py, test_risk.py, test_rot
 
 ## Değerlendiriciye not
 
+- **Tek komut:** `docker compose up --build` → arayüz http://localhost:8000, ajan `POST http://localhost:8001/sor`. `.env` olmadan da çalışır (varsayılan yerel anahtar); Claude anahtarı isteğe bağlıdır.
 - **Canlı demo:** https://kis-kalkani.onrender.com (ilk açılış ~1 dk sürebilir)
 - **Kurulum:** `pip install -r requirements.txt` → `uvicorn app.main:app --reload` → http://localhost:8000 (Swagger: `/docs`). İlk açılışta SQLite veritabanı oluşur ve JSON'lar otomatik yüklenir.
-- **Testler:** `pytest -v`, toplam 115 test (Modül 1 + S1 + hava, risk, rota). GitHub Actions her push ve PR'da çalıştırır.
+- **Testler:** `pytest -v`, toplam 246 test (Modül 1–3 + S1). GitHub Actions her push ve PR'da testleri çalıştırır ve üç Docker imajını derler.
 - **Hata kodları:** tüm hatalar `{"hata": ...}` biçiminde. Olmayan yol 404, geçersiz durum/filtre 400 (FastAPI'nin varsayılan 422'si 400'e çevrildi).
 - **Durum değişikliği:** haritadaki yol panelinden veya `PATCH /yollar/{id}/durum` ile. Geçmiş kim, ne zaman, eski → yeni, gerekçe tutar.
 - **Harita:** Leaflet repoda (`static/vendor/leaflet`), internetsiz de çizilir. Arka plan harita görüntüsü (OpenStreetMap) internet ister.
@@ -178,5 +259,6 @@ tests/                 pytest: test_api.py, test_hava.py, test_risk.py, test_rot
 
 - **Modül 1** tamamlandı: 1.1–1.8 ve S1 sürpriz görevi (milestone "Modül 1 – Temel sistem").
 - **Modül 2** tamamlandı: 2.1–2.7. Her ister kendi feature branch'inde yapıldı, PR ile `dev`'e, sonra `dev → main` ile teslim edildi.
+- **Modül 3** tamamlandı: 3.1–3.5 (çekirdek, ajan ve hava servisleri, Docker Compose).
 
 Kartlar ve ilerleme GitHub Issues / Projects panosunda.
