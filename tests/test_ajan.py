@@ -50,7 +50,7 @@ class SahteCekirdek:
             return httpx.Response(401, json={"hata": "Servis anahtarı geçersiz"})
         if istek.url.path == "/arac/yerlesim-bul":
             ad = sade(istek.url.params["ad"])
-            yer = next((y for y in YERLESIMLER if sade(y["ad"]) == ad), None)
+            yer = next((y for y in YERLESIMLER if sade(y["ad"]) == ad or y["id"].lower() == ad), None)
             return httpx.Response(200, json=yer) if yer else httpx.Response(404, json={"hata": "Yerleşim bulunamadı"})
         if istek.url.path == "/arac/rota":
             return httpx.Response(200, json=self.rota_cevabi)
@@ -275,10 +275,32 @@ def test_son_bilinen_hava_uyarisi(ajan, sahte):
     assert "Hava verisi alınamadı, son bilinen veri kullanıldı (son güncelleme: 2026-12-18T03:10)." in c["cevap"]
 
 
-def test_saat_yoksa_saat_gonderilmez_ve_belirtilir(ajan, sahte):
-    c = sor(ajan, "Taşlıyamaç'tan ambulans çıkarsa?").json()
-    assert sahte.rota_params() == [{"kaynak": "K06", "arac": "4x4"}]
-    assert "Saat belirtilmediği" in c["cevap"]
+def test_saat_yoksa_su_anki_saat_kullanilir_ve_belirtilir(ajan, sahte, monkeypatch):
+    # Gerçek çekirdek /arac/rota'da saati zorunlu tutar: ajan saatsiz istek göndermemeli.
+    monkeypatch.setattr(cozumleyici, "varsayilan_saat", lambda: 9)
+    r = sor(ajan, "Taşlıyamaç'tan ambulans çıkarsa?")
+    assert r.status_code == 200
+    assert sahte.rota_params() == [{"kaynak": "K06", "arac": "4x4", "saat": "09"}]
+    c = r.json()
+    assert c["cozumleme"]["saat"] == 9
+    assert "Soruda saat belirtilmediği için şu anki saat (09:00) kullanıldı." in c["cevap"]
+
+
+def test_varsayilan_saat_gecerli():
+    assert 0 <= cozumleyici.varsayilan_saat() <= 23
+
+
+def test_yerlesim_koduyla_soru(ajan, sahte):
+    c = sor(ajan, "Sabah 7 K09 standart araç").json()
+    assert c["cozumleme"] == {"kaynak": "K09", "arac": "standart", "saat": 7, "yontem": "kural"}
+
+
+def test_kaynak_zaten_hastaneli_merkez(ajan, sahte):
+    sahte.rota_cevabi = {**ROTA_K06, "hedef": "M", "hedef_ad": "Bitlis Merkez", "maliyet": 0,
+                         "yollar": [], "guzergah": ["M"], "gerekce": []}
+    c = sor(ajan, "Bitlis Merkez'den gece 11 ambulans").json()
+    assert c["cevap"] == "Bitlis Merkez (M) zaten hastanesi olan bir merkez; yola çıkmaya gerek yok."
+    assert "0 birim" not in c["cevap"]
 
 
 def test_gerekce_bossa_aciklama(ajan, sahte):
