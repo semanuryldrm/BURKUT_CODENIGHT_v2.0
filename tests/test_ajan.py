@@ -7,7 +7,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from ajan import cekirdek
+from ajan import cekirdek, cozumleyici
+from ajan.cozumleyici import arac_bul, saat_bul
 from ajan.main import app
 
 ANAHTAR = "test-anahtari"
@@ -140,3 +141,83 @@ def test_yanlis_anahtar_503(ajan, monkeypatch):
     monkeypatch.setenv("SERVIS_ANAHTARI", "yanlis")
     r = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans")
     assert r.status_code == 503 and "anahtar" in r.json()["hata"]
+
+
+# ---------- #51 Çözümleyici ----------
+
+@pytest.mark.parametrize("soru,saat", [
+    ("Saat 10:00'da", 10), ("10.30'da", 10), ("saat 7 de", 7), ("sabah 7", 7), ("öğlen", 12),
+    ("öğleden sonra 3", 15), ("akşam 8", 20), ("gece 23", 23), ("gece 11", 23), ("gece 2", 2),
+    ("gece 12", 0), ("saat yok", None),
+])
+def test_saat_bicimleri(soru, saat):
+    assert saat_bul(soru) == saat
+
+
+@pytest.mark.parametrize("soru,arac", [
+    ("ambulans çıkarsa", "4x4"), ("4x4 araçla", "4x4"), ("arazi aracı", "4x4"),
+    ("araba ile", "standart"), ("otomobil", "standart"), ("araç belirtilmemiş", "standart"),
+])
+def test_arac_bicimleri(soru, arac):
+    assert arac_bul(soru) == arac
+
+
+@pytest.mark.parametrize("soru,beklenen", [
+    ("Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?",
+     {"kaynak": "K06", "arac": "4x4", "saat": 10}),
+    ("taslıyamactan sabah 7 araba ile hastaneye nasıl gidilir", {"kaynak": "K06", "arac": "standart", "saat": 7}),
+    ("Gece 23'te Gölkenarı köyünden arazi aracıyla en yakın hastane?", {"kaynak": "K09", "arac": "4x4", "saat": 23}),
+    ("Bitlis Merkez'den öğlen otomobille", {"kaynak": "M", "arac": "standart", "saat": 12}),
+])
+def test_uc_farkli_soru_bicimi_kural(ajan, sahte, soru, beklenen):
+    c = sor(ajan, soru).json()
+    assert {k: c["cozumleme"][k] for k in beklenen} == beklenen
+    assert c["cozumleme"]["yontem"] == "kural"
+
+
+def test_alakasiz_benzer_ad_kabul_edilmez(ajan, sahte, monkeypatch):
+    """Çekirdek "en yakın ad" ile alakasız bir yer döndürse bile ajan onu kaynak saymaz."""
+    def her_seye_k06(istek):
+        if istek.url.path == "/arac/yerlesim-bul":
+            return httpx.Response(200, json=YERLESIMLER[0])
+        return sahte(istek)
+
+    monkeypatch.setattr(cekirdek, "TRANSPORT", httpx.MockTransport(her_seye_k06))
+    r = sor(ajan, "Saat 10:00'da Ankara'dan ambulans")
+    assert r.status_code == 400
+
+
+def test_saat_disi_deger_400(ajan):
+    r = sor(ajan, "Saat 25:00'te Taşlıyamaç'tan ambulans")
+    assert r.status_code == 400 and "0-23" in r.json()["hata"]
+
+
+def test_anahtar_yoksa_claude_cagrilmaz(ajan, monkeypatch):
+    monkeypatch.setattr(cozumleyici, "claude_coz", lambda *a: pytest.fail("Claude çağrılmamalı"))
+    assert sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()["cozumleme"]["yontem"] == "kural"
+
+
+def test_claude_varsa_llm_yontemi(ajan, sahte, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+
+    class SahteParse:
+        def parse(self, **kw):
+            assert kw["model"] == "claude-opus-5-5" and kw["output_config"] == {"effort": "low"}
+            return type("Y", (), {"parsed_output": cozumleyici.ClaudeCozumu(yerlesim="Taşlıyamaç", arac="4x4", saat=10)})
+
+    import anthropic
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: type("A", (), {"messages": SahteParse()})())
+    c = sor(ajan, "on saatte taşlıyamaçtaki hastayı ambulansla götürelim").json()
+    assert c["cozumleme"] == {"kaynak": "K06", "arac": "4x4", "saat": 10, "yontem": "llm"}
+
+
+def test_claude_hata_verirse_kurala_duser(ajan, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+
+    def patla(*a):
+        raise RuntimeError("kota doldu")
+
+    monkeypatch.setattr(cozumleyici, "claude_coz", patla)
+    c = sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()
+    assert c["cozumleme"]["yontem"] == "kural"
+    assert any("kural tabanlıya geçildi" in a for a in c["adimlar"])
