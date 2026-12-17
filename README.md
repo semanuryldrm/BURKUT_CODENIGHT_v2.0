@@ -7,7 +7,7 @@ karar destek sistemidir.
 
 **Teknoloji:** Python · FastAPI · SQLite · Leaflet (düz HTML + JavaScript, build adımı yok)
 
-**Takım:** Semanur (@semanuryldrm) · İlayda (@ilydozttrk) · Ertuğrul (@ErTev)
+**Takım:** Semanur YILDIRIM (@semanuryldrm) · İlayda ÖZTÜRK (@ilydozttrk) · Ertuğrul EVLİYAOĞLU (@ErTev)
 
 ## Kurulum ve çalıştırma
 
