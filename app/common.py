@@ -22,6 +22,22 @@ HAVA_BOLGELERI = {"Merkez", "Tatvan", "Ahlat", "Adilcevaz", "Hizan", "Mutki", "G
 TURLER = {"merkez", "koy"}
 
 
+def saat_coz(deger) -> int | None:
+    """Saat girişini 0-23 tamsayıya çevirir: 5, "5", "05", "05:00", "23:00" kabul.
+    None/boş -> None. Geçersizse 400.  (Modül 2: /hava, /risk, /rota)"""
+    if deger is None or str(deger).strip() == "":
+        return None
+    metin = str(deger).strip()
+    if ":" in metin:
+        saat_kismi, _, dakika = metin.partition(":")
+        if dakika not in ("00", "0"):
+            hata_400(f"Geçersiz saat: {deger}. Yalnızca tam saatler (ör. 05 veya 05:00)")
+        metin = saat_kismi
+    if not metin.isdigit() or not 0 <= int(metin) <= 23:
+        hata_400(f"Geçersiz saat: {deger}. 0-23 arası olmalı (ör. 05 veya 05:00)")
+    return int(metin)
+
+
 def hata_400(mesaj: str):
     raise HTTPException(status_code=400, detail=mesaj)
 
