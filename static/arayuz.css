@@ -1,0 +1,7 @@
+/* Ertuğrul'un stilleri (#12, #14, #15). Ortak style.css'ten sonra yüklenir, o dosyaya dokunmaz. */
+
+/* Yollar sekmesi (#12) */
+#sekme-yollar .filtreler { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 12px; }
+#sekme-yollar .tiklanir { cursor: pointer; }
+#sekme-yollar .tiklanir:hover { background: #eef2f7; }
+#sekme-yollar .durum-hucre { color: #fff; font-weight: 600; }
