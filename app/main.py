@@ -51,3 +51,9 @@ def index():
 def saglik():
     """Sunucu ayakta mı kontrolü."""
     return {"durum": "ok"}
+
+
+@app.get("/health", tags=["sistem"])
+def health():
+    """Modül 3 (3.1): servis sağlık kontrolü, anahtar istemez. Docker healthcheck bunu çağırır."""
+    return {"durum": "ok", "servis": "cekirdek"}
