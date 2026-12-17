@@ -1,6 +1,8 @@
-# Render Blueprint: canlı demo (ücretsiz plan)
-# Render → New → Blueprint → bu repoyu seç. Ayrıntı: README "Canlı demo" bölümü.
+# Render Blueprint: canlı demo (ücretsiz plan), Modül 3 ile üç servis.
+# Render → Blueprints → bu repo → "Sync". Ayrıntı: README "Canlı demo" bölümü.
+# Not: ücretsiz servisler 15 dk boşta kalınca uyur; ilk istek ~1 dk sürebilir.
 services:
+  # Çekirdek: arayüz + veri + risk + rota + ajan araçları (/arac/*)
   - type: web
     name: kis-kalkani
     runtime: python
@@ -8,8 +10,48 @@ services:
     region: frankfurt
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /saglik
+    healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.7"
+      - key: SERVIS_ANAHTARI
+        generateValue: true          # Render rastgele üretir, diğer servisler buradan okur
+      - key: HAVA_SERVIS_URL
+        value: https://kis-kalkani-hava.onrender.com
+
+  # Ajan: POST /sor
+  - type: web
+    name: kis-kalkani-ajan
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r ajan/requirements.txt
+    startCommand: uvicorn ajan.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: CEKIRDEK_URL
+        value: https://kis-kalkani.onrender.com
+      - key: SERVIS_ANAHTARI
+        fromService: { type: web, name: kis-kalkani, envVarKey: SERVIS_ANAHTARI }
+      - key: ANTHROPIC_API_KEY
+        sync: false                  # isteğe bağlı; boşsa kural tabanlı çözümleyici
+
+  # Hava servisi: GET /hava (anahtar ister)
+  - type: web
+    name: kis-kalkani-hava
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install fastapi "uvicorn[standard]"
+    startCommand: uvicorn hava_servisi.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: SERVIS_ANAHTARI
+        fromService: { type: web, name: kis-kalkani, envVarKey: SERVIS_ANAHTARI }
