@@ -3,10 +3,14 @@
 GET /yollar        -> #11 (durum, tip, hava_bolgesi; geçersiz değer 400)
 GET /yollar/{id}   -> #11 (yoksa 404)
 GET /harita        -> #13 (tüm yerleşimler + yollar, uç koordinatlarıyla)
+GET /rota          -> #32 (kaynak, arac, saat; en yakın hastaneye rota)
 """
 from fastapi import APIRouter, Depends
 
-from app.common import DURUMLAR, HAVA_BOLGELERI, TIPLER, gecerli_mi, get_yol_or_404
+from app.analiz.rota import GECEBILDIGI_DURUMLAR, rota_bul
+from app.common import (
+    DURUMLAR, HAVA_BOLGELERI, TIPLER, gecerli_mi, get_yerlesim_or_404, get_yol_or_404, saat_coz,
+)
 from app.db import get_db, satirlar
 
 router = APIRouter(tags=["yollar"])
@@ -73,3 +77,15 @@ def harita_verisi(db=Depends(get_db)):
         """
     ).fetchall()
     return {"yerlesimler": satirlar(yerlesimler), "yollar": satirlar(yollar)}
+
+
+@router.get("/rota")
+def en_yakin_hastaneye_rota(kaynak: str, arac: str, saat: str | None = None, db=Depends(get_db)):
+    """Kaynaktan en düşük maliyetli hastaneye rota. arac: standart | 4x4, saat: 0-23.
+
+    Saat verilmezse yolların elle girilen durumu kullanılır.
+    """
+    gecerli_mi(arac, set(GECEBILDIGI_DURUMLAR), "arac")
+    saat_no = saat_coz(saat)
+    get_yerlesim_or_404(db, kaynak)
+    return rota_bul(db, kaynak, arac, saat_no)
