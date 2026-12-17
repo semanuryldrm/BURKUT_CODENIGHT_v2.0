@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kış Kalkanı</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Kış Kalkanı</h1>
+    <nav>
+      <button class="sekme aktif" data-sekme="harita">Harita</button>
+      <button class="sekme" data-sekme="yerlesimler">Yerleşimler</button>
+      <button class="sekme" data-sekme="yollar">Yollar</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Ertuğrul (#14, #15) -->
+    <section id="sekme-harita" class="panel aktif">
+      <div id="harita"></div>
+      <div id="lejant"></div>
+    </section>
+
+    <!-- İlayda (#6) -->
+    <section id="sekme-yerlesimler" class="panel"></section>
+
+    <!-- Ertuğrul (#12) -->
+    <section id="sekme-yollar" class="panel"></section>
+  </main>
+
+  <!-- İlayda: yerleşim detayı (#8) ve durum değiştirme + geçmiş (#10) -->
+  <aside id="yan-panel" hidden>
+    <button id="yan-panel-kapat" title="Kapat">×</button>
+    <div id="yerlesim-detay"></div>
+    <div id="durum-paneli"></div>
+  </aside>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Ortak sabitler (herkes kullanır)
+    const RENK = { acik: "#2e7d32", riskli: "#f57c00", kapali: "#c62828" };
+    const DURUM_ADI = { acik: "Açık", riskli: "Riskli", kapali: "Kapalı" };
+
+    async function api(yol, secenek = {}) {
+      const r = await fetch(yol, { headers: { "Content-Type": "application/json" }, ...secenek });
+      const veri = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(veri.hata || veri.detail || `HTTP ${r.status}`);
+      return veri;
+    }
+
+    // Sekme geçişi
+    document.querySelectorAll(".sekme").forEach((b) =>
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".sekme, .panel").forEach((e) => e.classList.remove("aktif"));
+        b.classList.add("aktif");
+        document.getElementById("sekme-" + b.dataset.sekme).classList.add("aktif");
+        if (b.dataset.sekme === "harita" && window.harita) window.harita.invalidateSize();
+      })
+    );
+    document.getElementById("yan-panel-kapat").onclick = () =>
+      (document.getElementById("yan-panel").hidden = true);
+  </script>
+  <script src="/static/harita.js"></script>
+  <script src="/static/yollar.js"></script>
+  <script src="/static/yerlesimler.js"></script>
+  <script src="/static/durum.js"></script>
+</body>
+</html>
