@@ -149,3 +149,22 @@ th { background: #e4ecf0; font-weight: 600; }
 .karar-ozet { font-weight: 600; }
 .karar-ozet ul { font-weight: 400; font-size: 14px; }
 @media (max-width: 800px) { .karar-izgara { grid-template-columns: 1fr; } }
+/* ---------- Haritada rota (rota.js) ---------- */
+#rota-karti { position: absolute; top: 12px; left: calc(var(--panel) + 56px); z-index: 1000; width: 330px; max-width: calc(100% - 24px); padding: 12px 14px; background: #fff; border: 1px solid var(--buz); border-left: 6px solid var(--gol); border-radius: 4px; box-shadow: 0 4px 16px #14303b33; }
+#rota-karti.ulasilamaz { border-left-color: #c62828; }
+#rota-karti[hidden] { display: none; }
+#rota-karti strong { display: block; margin-right: 24px; font-size: 17px; font-weight: 800; line-height: 1.25; }
+#rota-karti p { margin: 4px 0; font-size: 15px; }
+#rota-karti small { color: var(--sis); font-size: 13px; }
+#rota-karti .kapat { position: absolute; top: 4px; right: 6px; padding: 0 6px; border: 0; background: none; font-size: 22px; line-height: 1; }
+#rota-karti .arac { display: flex; gap: 6px; margin-bottom: 8px; }
+#rota-karti .arac button { flex: 1; padding: 4px 6px; font-size: 13px; }
+#rota-karti .arac [aria-pressed="true"] { background: var(--gece); border-color: var(--gece); color: #fff; }
+@media (max-width: 800px) { #rota-karti { left: 12px; top: 12px; } }
+
+/* Ekstra: ulaşılamayan köyler özeti ve alternatif rota satırı (rota.js) */
+#ulasimsiz-uyari { position: absolute; left: calc(var(--panel) + 56px); bottom: 18px; z-index: 900; max-width: 520px; padding: 8px 12px;
+  border-radius: 8px; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+#ulasimsiz-uyari.var { background: #fdecea; color: #8e1b1b; border: 1px solid #c62828; }
+#ulasimsiz-uyari.yok { background: #e8f5e9; color: #1b5e20; border: 1px solid #2e7d32; }
+#rota-karti .alternatif { color: #6a1b9a; margin: 4px 0; }

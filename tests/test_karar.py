@@ -96,3 +96,21 @@ def test_niyet_bul():
 
 def test_kureme_araci_varsayilan_4x4():
     assert arac_kureme("önce hangi yol?") == "4x4" and arac_kureme("araba için öncelik") == "standart"
+
+
+def test_alternatif_rota_ikinci_en_iyi():
+    from app.analiz.karar import alternatif_rota
+    yollar = [
+        {"id": "A", "baslangic": "K", "bitis": "H", "uzunluk_km": 5, "durum": "acik"},
+        {"id": "B", "baslangic": "K", "bitis": "X", "uzunluk_km": 4, "durum": "acik"},
+        {"id": "C", "baslangic": "X", "bitis": "H", "uzunluk_km": 4, "durum": "riskli"},
+    ]
+    alt = alternatif_rota(yollar, {"H"}, "K", "4x4")
+    assert alt["yollar"] == ["B", "C"] and alt["maliyet"] == 10 and alt["kapanan_yol"] == "A"
+    assert alternatif_rota(yollar, {"H"}, "K", "standart") is None
+
+
+def test_alternatif_rota_ucu(client):
+    r = client.get("/karar/alternatif-rota", params={"kaynak": "K06", "arac": "4x4", "saat": "07"})
+    assert r.status_code == 200 and "alternatif" in r.json()
+    assert client.get("/karar/alternatif-rota", params={"kaynak": "K99"}).status_code == 404

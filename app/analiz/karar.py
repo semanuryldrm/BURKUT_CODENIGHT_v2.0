@@ -131,3 +131,19 @@ def ulasilabilirlik(saatlik_yollar: dict[int, list[dict]], hastane: set[str], ko
 
 def saatlik_yollar(db: sqlite3.Connection) -> dict[int, list[dict]]:
     return {s: yollar_saatte(db, s) for s in SAATLER}
+
+
+def alternatif_rota(yollar: list[dict], hastane: set[str], kaynak: str, arac: str) -> dict | None:
+    """İkinci en iyi rota: en iyi rotadaki yollardan biri kapanırsa gidilecek en ucuz rota.
+    Her yol tek tek kapalı sayılıp rota yeniden hesaplanır; en iyisinden farklı olan en ucuzu döner."""
+    from app.analiz.rota import en_yakin_hastane
+    en_iyi = en_yakin_hastane(yollar, hastane, kaynak, arac)
+    if en_iyi["sonuc"] != "ULAŞILDI" or not en_iyi["yollar"]:
+        return None
+    adaylar = []
+    for kapanan in en_iyi["yollar"]:
+        deneme = [{**y, "durum": "kapali"} if y["id"] == kapanan else y for y in yollar]
+        r = en_yakin_hastane(deneme, hastane, kaynak, arac)
+        if r["sonuc"] == "ULAŞILDI" and r["yollar"] != en_iyi["yollar"]:
+            adaylar.append({**r, "kapanan_yol": kapanan})
+    return min(adaylar, key=lambda r: r["maliyet"]) if adaylar else None
