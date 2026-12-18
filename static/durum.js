@@ -92,6 +92,7 @@
 
     sonKim = govde.kim.trim();
     window.haritayiYenile?.(); // Ertuğrul (#15): çizginin rengi güncellensin
+    window.kararYenile?.();    // ekstra: karar destek tabloları da güncellensin
     // Kullanıcı bu arada başka bir şeye geçmediyse paneli tazele.
     if (panel.dataset.secim === "yol:" + id) window.yolSecildi(id);
   }
