@@ -71,3 +71,16 @@ def ulasilabilirlik(db: sqlite3.Connection = Depends(get_db)):
             sum(k["nufus"] or 0 for k in satirlar if k["saatler"][s]["seviye"] == "yok") for s in karar.SAATLER
         ],
     }
+
+
+@router.get("/alternatif-rota")
+def alternatif_rota(kaynak: str | None = None, arac: str | None = None, saat: str | None = None,
+                    db: sqlite3.Connection = Depends(get_db)):
+    """En iyi rotadaki bir yol kapanırsa kullanılacak ikinci en iyi rota (yoksa null)."""
+    if not kaynak:
+        hata_400("kaynak gerekli (yerleşim id'si, ör. K06)")
+    get_yerlesim_or_404(db, kaynak)
+    alt = karar.alternatif_rota(karar.yollar_saatte(db, saat_coz(saat)), karar.hastaneler(db), kaynak, _arac(arac))
+    if alt:
+        alt["hedef_ad"] = karar.adlar(db).get(alt["hedef"])
+    return {"kaynak": kaynak, "alternatif": alt}
