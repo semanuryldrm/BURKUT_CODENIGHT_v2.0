@@ -125,6 +125,7 @@ hesaplanır, yeni kural yoktur (`app/analiz/karar.py`, `app/routers/karar.py`, `
 | **Haritada rota** | Haritada bir köye tıklayınca en yakın hastaneye rota kalın çizilir; kartta hastane, maliyet ve yollar. Ambulans (4x4) / standart araç seçilebilir, saat değişince rota yenilenir. | `static/rota.js` · `GET /rota` |
 | **Ulaşılamayan köyler** | Seçilen saatte ambulansla bile hastaneye yolu kalmayan köyler kırmızı halkayla işaretlenir, altta özet: "6 köy, 975 kişi: …" | `static/rota.js` · `GET /karar/kureme-onceligi` |
 | **Alternatif rota** | En iyi rotadaki bir yol kapanırsa kullanılacak ikinci en iyi rota, haritada mor kesikli çizgi: "Y18 kapanırsa Y19 → Y20 üzerinden Mutki, 30 birim" | `app/analiz/karar.py` · `GET /karar/alternatif-rota?kaynak=K06&arac=4x4&saat=07` |
+| **Tahmini varış süresi** | Rota kartında dakika: yol tipine göre kış hızları (asfalt 60, stabilize 35, toprak 20 km/s). Ör. Taşlıyamaç → Mutki ~24 dk. | `static/rota.js` |
 | **Saat oynatıcı** | Saat kaydırıcısının yanındaki "▶ oynat" düğmesi 24 saati birkaç saniyede oynatır; yollar ve rota saat saat değişir. | `static/saat.js` |
 
 - Varsayım: küreme bir yolu tamamen açar (durum → açık). Tek yolla kurtarılamayan köyler (ör. birden çok yolu birden kapalı olan) listede kurtarılan olarak görünmez.
@@ -278,4 +279,4 @@ Kartlar ve ilerleme GitHub Issues / Projects panosunda. Hangi isterin nerede old
 
 Yapılmayan ister yok; tüm isterler testlerle ve canlı demoda denendi. `data/ornek_testler.json` içindeki 7 örneğin hepsi testlerde doğrulanır. 3.5 denemesi: `docker compose stop hava`, aynı soruyu sor, cevap `"hava_verisi": "son bilinen"` ve uyarı cümlesiyle gelir.
 
-Ekstralar (isterlerin dışında, bonus): karar destek sekmesi ve `GET /karar/*` uçları (`app/analiz/karar.py`, `app/routers/karar.py`, `static/karar.js`), haritada rota ve alternatif rota (`static/rota.js`, `GET /karar/alternatif-rota`), ulaşılamayan köyler uyarısı (`static/rota.js`), saat oynatıcı (`static/saat.js`). Ajan da küreme ve en erken çıkış sorularını anlar (`ajan/karar_cevap.py`).
+Ekstralar (isterlerin dışında, bonus): karar destek sekmesi ve `GET /karar/*` uçları (`app/analiz/karar.py`, `app/routers/karar.py`, `static/karar.js`), haritada rota, alternatif rota ve tahmini varış süresi (`static/rota.js`, `GET /karar/alternatif-rota`), ulaşılamayan köyler uyarısı (`static/rota.js`), saat oynatıcı (`static/saat.js`). Ajan da küreme ve en erken çıkış sorularını anlar (`ajan/karar_cevap.py`).
