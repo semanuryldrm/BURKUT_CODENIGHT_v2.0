@@ -47,6 +47,7 @@
         <input type="range" id="saat-kaydirici" min="0" max="23" step="1" value="${new Date().getHours()}" disabled
                aria-label="Saat">
         <output id="saat-etiketi">Elle girilen durum</output>
+        <button type="button" id="saat-oynat" title="24 saati oynat">▶ oynat</button>
       </div>`;
     panel.querySelector("h2").after(kutu);
 
@@ -64,6 +65,19 @@
     }
     acik.addEventListener("change", uygula);
     kaydirici.addEventListener("input", uygula);
+
+    // Ekstra: saat oynatıcı. 24 saat ~0,8 sn arayla akar; tekrar basınca durur.
+    const oynat = kutu.querySelector("#saat-oynat");
+    let oynatici = null;
+    oynat.addEventListener("click", () => {
+      if (oynatici) { clearInterval(oynatici); oynatici = null; oynat.textContent = "▶ oynat"; return; }
+      if (!acik.checked) acik.checked = true;
+      oynat.textContent = "⏸ durdur";
+      oynatici = setInterval(() => {
+        kaydirici.value = (Number(kaydirici.value) + 1) % 24;
+        uygula();
+      }, 800);
+    });
   }
   kontrolEkle();
 })();
