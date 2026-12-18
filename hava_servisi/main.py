@@ -17,7 +17,7 @@ import secrets
 from pathlib import Path
 
 from fastapi import FastAPI, Header
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 log = logging.getLogger("hava_servisi")
 
@@ -56,6 +56,28 @@ def _hata(kod: int, mesaj: str) -> JSONResponse:
 def _anahtar_dogru(gelen: str | None) -> bool:
     beklenen = os.environ.get("SERVIS_ANAHTARI", "")
     return bool(beklenen) and gelen is not None and secrets.compare_digest(gelen, beklenen)
+
+
+ANA_SAYFA = """<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Kış Kalkanı – Hava servisi</title>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.5;color:#1d2733}
+code,pre{background:#f1f4f8;border-radius:6px}code{padding:1px 5px}pre{padding:12px;overflow-x:auto}a{color:#1a5fb4}</style></head>
+<body>
+<h1>Kış Kalkanı – Hava servisi</h1>
+<p>Bu servis 7 ilçenin 24 saatlik hava verisini (kar, rüzgâr, sıcaklık) çekirdek servise sunar (Modül 3, ister 3.5).
+Bu servis kapanırsa çekirdek çökmez; son bilinen veriyle cevap verir ve bunu <code>"hava_verisi": "son bilinen"</code> diye belirtir.</p>
+<ul>
+<li><a href="/health">/health</a>: servis durumu ve kayıt sayısı (anahtarsız).</li>
+<li><code>GET /hava?ilce=Tatvan&amp;saat=05</code>: servisler arası uç, <code>X-Servis-Anahtari</code> başlığı ister (yoksa 401).</li>
+<li><a href="/docs">/docs</a>: Swagger arayüzü.</li>
+</ul>
+<p>Harita ve API: <a href="https://kis-kalkani.onrender.com">kis-kalkani.onrender.com</a> · Ajan: <a href="https://kis-kalkani-ajan.onrender.com">kis-kalkani-ajan.onrender.com</a></p>
+</body></html>"""
+
+
+@app.get("/", include_in_schema=False, response_class=HTMLResponse)
+def ana_sayfa():
+    return ANA_SAYFA
 
 
 @app.get("/health")

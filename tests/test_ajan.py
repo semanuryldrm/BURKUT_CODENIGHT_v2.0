@@ -307,3 +307,10 @@ def test_gerekce_bossa_aciklama(ajan, sahte):
     sahte.rota_cevabi = {**ROTA_K06, "gerekce": []}
     assert sor(ajan, "Saat 10:00'da Taşlıyamaç'tan ambulans").json()["gerekce"] == [
         "Rotayı etkileyen kapalı ya da riskli yol yok."]
+
+
+def test_ana_sayfa_bilgi_ve_ornek(ajan):
+    r = ajan.get("/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "/sor" in r.text and "/docs" in r.text and "Taşlıyamaç" in r.text
+    assert "http://testserver/sor" in r.text

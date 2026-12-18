@@ -17,7 +17,7 @@ import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 from ajan import cekirdek, cevap, cozumleyici
@@ -35,6 +35,36 @@ async def dogrulama_hatasi(request: Request, exc: RequestValidationError):
 
 class Soru(BaseModel):
     soru: str
+
+
+ORNEK_SORU = "Saat 10:00 Taşlıyamaç ambulans hangi hastaneye gider?"
+
+ANA_SAYFA = f"""<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Kış Kalkanı – Ajan servisi</title>
+<style>body{{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.5;color:#1d2733}}
+code,pre{{background:#f1f4f8;border-radius:6px}}code{{padding:1px 5px}}pre{{padding:12px;overflow-x:auto}}a{{color:#1a5fb4}}</style></head>
+<body>
+<h1>Kış Kalkanı – Karar ajanı</h1>
+<p>Bu servis operatörün doğal dil sorusunu alır, çekirdek servisi araç olarak çağırır ve gerekçeli JSON cevap döner (Modül 3).</p>
+<ul>
+<li><a href="/docs">/docs</a>: Swagger arayüzü. <code>POST /sor</code> → "Try it out" ile soru sorulabilir.</li>
+<li><a href="/health">/health</a>: servis ve çekirdek bağlantısı durumu.</li>
+<li><code>POST /sor</code>: gövde <code>{{"soru": "..."}}</code></li>
+</ul>
+<h2>Örnek</h2>
+<pre>curl -X POST {{ADRES}}/sor -H "Content-Type: application/json" \\
+  -d '{{"soru": "{ORNEK_SORU}"}}'</pre>
+<p>Beklenen cevap: Mutki (MUT) hastanesine 17 birim maliyetle ulaşılır, rota Y18 → Y17.</p>
+<p>Diğer soru biçimleri: "Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?", "Saat 23'te Süphanaltı'ndan araba ile hastaneye gidilebilir mi?", "K15'ten 4x4 ile saat 6'da en yakın hastane?". Araç yazılmazsa standart araç, saat yazılmazsa şu anki Türkiye saati kullanılır.</p>
+<p>Harita ve API: <a href="https://kis-kalkani.onrender.com">kis-kalkani.onrender.com</a></p>
+</body></html>"""
+
+
+@app.get("/", include_in_schema=False, response_class=HTMLResponse)
+def ana_sayfa(request: Request):
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    adres = f"{proto}://{request.headers.get('host', request.url.netloc)}"
+    return ANA_SAYFA.replace("{ADRES}", adres)
 
 
 @app.get("/health")
