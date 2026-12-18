@@ -24,6 +24,7 @@ from app.common import gecerli_mi, get_yerlesim_or_404, hata_400, hata_404, saat
 from app.db import get_db
 from app.guvenlik import servis_anahtari_dogrula
 from app.hava_kaynagi import hava_hazirla
+from app.routers.karar import en_erken_hesapla, kureme_hesapla
 
 router = APIRouter(
     prefix="/arac", tags=["ajan araçları"], dependencies=[Depends(servis_anahtari_dogrula)]
@@ -116,3 +117,35 @@ def rota_araci(
         "arac": arac,
         "saat": saat_no,
     }
+
+
+# ---------- Karar destek araçları (ekstra): ajan "ne zaman" ve "önce hangi yol" sorularında çağırır ----------
+
+@router.get("/en-erken-cikis")
+def en_erken_araci(kaynak: str | None = None, arac: str | None = None, saat: str | None = None,
+                   db: sqlite3.Connection = Depends(get_db)):
+    """Verilen saatten itibaren hastaneye ulaşılabilen ilk saat + o saatteki rota + şu anki gerekçe."""
+    if not kaynak:
+        hata_400("kaynak gerekli (yerleşim id'si, ör. K03)")
+    if not arac:
+        hata_400("arac gerekli: standart veya 4x4")
+    gecerli_mi(arac, set(GECEBILDIGI_DURUMLAR), "arac")
+    saat_no = saat_coz(saat)
+    if saat_no is None:
+        hata_400("saat gerekli (ör. 03 veya 03:00)")
+    hava = hava_hazirla(db, saat_no)
+    return {**en_erken_hesapla(db, kaynak, arac, saat_no),
+            "hava_verisi": hava["hava_verisi"], "hava_zamani": hava["hava_zamani"]}
+
+
+@router.get("/kureme-onceligi")
+def kureme_araci(arac: str | None = None, saat: str | None = None, db: sqlite3.Connection = Depends(get_db)):
+    """Kapalı yollar, açılırsa kurtarılan köy ve nüfusa göre sıralı."""
+    arac = arac or "4x4"
+    gecerli_mi(arac, set(GECEBILDIGI_DURUMLAR), "arac")
+    saat_no = saat_coz(saat)
+    if saat_no is None:
+        hata_400("saat gerekli (ör. 03 veya 03:00)")
+    hava = hava_hazirla(db, saat_no)
+    return {**kureme_hesapla(db, saat_no, arac),
+            "hava_verisi": hava["hava_verisi"], "hava_zamani": hava["hava_zamani"]}

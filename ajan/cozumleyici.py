@@ -28,7 +28,8 @@ ARAC_STANDART = ("araba", "otomobil", "standart", "binek")
 # Yerleşim adı ararken denenmeyecek kelimeler (sadeleştirilmiş hâlleriyle)
 DURAK = {"saat", "sabah", "ogle", "oglen", "ogleden", "sonra", "aksam", "gece", "hangi", "hastane",
          "hastaneye", "yoldan", "gider", "gidilir", "cikarsa", "cikar", "olursa", "nasil", "nereye",
-         "yakin", "rota", "icin", "eger", *ARAC_4X4, *ARAC_STANDART}
+         "yakin", "rota", "icin", "eger", "erken", "zaman", "kacta", "cikabilir", "gidebilir",
+         *ARAC_4X4, *ARAC_STANDART}
 # Taşlıyamaç'tan, Gölkenarından... -> kök
 HAL_EKLERI = ("ndan", "nden", "dan", "den", "tan", "ten", "daki", "deki", "da", "de", "ta", "te", "ya", "ye")
 

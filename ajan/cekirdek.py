@@ -87,3 +87,13 @@ def ulasiliyor_mu() -> bool:
             return istemci.get("/health").status_code == 200
     except httpx.HTTPError:
         return False
+
+
+def en_erken_cikis(kaynak: str, arac: str, saat: int) -> tuple[dict, int]:
+    """Ekstra: verilen saatten itibaren hastaneye ulaşılabilen ilk saat (çekirdek hesaplar)."""
+    return cagir("/arac/en-erken-cikis", {"kaynak": kaynak, "arac": arac, "saat": f"{saat:02d}"})
+
+
+def kureme_onceligi(arac: str, saat: int) -> tuple[dict, int]:
+    """Ekstra: kapalı yollar, açılırsa kurtarılan köy ve nüfusa göre sıralı (çekirdek hesaplar)."""
+    return cagir("/arac/kureme-onceligi", {"arac": arac, "saat": f"{saat:02d}"})

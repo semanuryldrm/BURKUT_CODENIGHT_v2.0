@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.common import hata_yoneticilerini_kaydet
 from app.import_data import gerekirse_ice_aktar
-from app.routers import arac, durum, gorevler, hava, risk, yerlesimler, yollar
+from app.routers import arac, durum, gorevler, hava, karar, risk, yerlesimler, yollar
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -38,6 +38,7 @@ app.include_router(yollar.router)       # Ertuğrul (#11, #13)
 app.include_router(gorevler.router)     # Sürpriz görevler (S1, ...)
 app.include_router(hava.router)         # Modül 2: hava verisi (#26)
 app.include_router(risk.router)         # Modül 2: risk motoru, İlayda (#29)
+app.include_router(karar.router)         # Ekstra: karar destek (küreme önceliği, en erken çıkış, 24 saat tablo)
 app.include_router(arac.router)         # Modül 3: ajan araçları, anahtar ister, İlayda (#47, #48)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

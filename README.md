@@ -103,6 +103,23 @@ Hava servisi kapalıysa cevaba eklenir: `"Hava verisi alınamadı, son bilinen v
 - Soruda saat yoksa Türkiye'deki şu anki saat kullanılır ve cevapta belirtilir. Ambulans / 4x4 / arazi → 4x4; araba / otomobil / belirtilmemiş → standart.
 - Hatalar: çözümlenemeyen soru 400 (örnek soruyla), çekirdeğe ulaşılamazsa 503; ajan çökmez. Her adım istek kimliğiyle loglanır.
 
+## Ekstra: Karar destek (kar küreme önceliği, en erken çıkış, 24 saatlik tablo)
+
+Rota sorusunun ötesinde valiliğin vermesi gereken kararlar. Hepsi mevcut risk ve rota motoruyla
+hesaplanır, yeni kural yoktur (`app/analiz/karar.py`, `app/routers/karar.py`, `static/karar.js`, `tests/test_karar.py`).
+
+| Özellik | Soru | Uç nokta |
+|---|---|---|
+| **Kar küreme önceliği** | "Ekipleri önce hangi yola gönderelim?" Seçilen saatte kapalı her yol tek tek açılmış sayılır; kaç köy / kaç kişi yeniden hastaneye ulaşır, ulaşan köylerin rotası ne kadar kısalır. En faydalıdan sıralı. | `GET /karar/kureme-onceligi?saat=03&arac=4x4` |
+| **En erken güvenli çıkış** | "Çatakbaşı'ndan ambulans en erken kaçta çıkabilir?" Verilen saatten 23:00'e kadar hastaneye ulaşılabilen ilk saat, o saatteki rota ve şu an neden çıkılamadığı. | `GET /karar/en-erken-cikis?kaynak=K03&arac=4x4&saat=03` |
+| **24 saatlik ulaşılabilirlik** | 16 köy × 24 saat: normal araç / yalnız 4x4 / hiçbir araç; saat saat ulaşımsız nüfus. | `GET /karar/ulasilabilirlik` |
+
+- Arayüzde **Karar destek** sekmesi: ısı haritası (hücreye tıklayınca o saatin küreme önceliği ve en erken çıkış hesaplanır), küreme tablosu, en erken çıkış paneli.
+- **Ajan** bu iki soruyu da anlar (`"niyet": "rota" | "en_erken" | "kureme"`); çekirdeği `/arac/en-erken-cikis` ve `/arac/kureme-onceligi` (anahtarlı) ile çağırır. Örnekler:
+  - "Saat 03:00'te Çatakbaşı'ndan ambulans en erken kaçta çıkabilir?" → en erken 08:00, Hizan, maliyet 25,5 (Y09 → Y08)
+  - "Saat 3'te önce hangi yolu açalım?" → 6 köy / 975 kişi ulaşımsız; önce Y18 (Taşlıyamaç, 230 kişi)
+- Varsayım: küreme bir yolu tamamen açar (durum → açık). Tek yolla kurtarılamayan köyler (ör. birden çok yolu birden kapalı olan) listede kurtarılan olarak görünmez.
+
 ## Arayüz
 
 | Sekme | Ne yapar |
@@ -206,7 +223,7 @@ tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, a
 - **Tek komut:** `docker compose up --build` → arayüz http://localhost:8000, ajan `POST http://localhost:8001/sor`. `.env` olmadan da çalışır (varsayılan yerel anahtar); Claude anahtarı isteğe bağlıdır.
 - **Canlı demo:** https://kis-kalkani.onrender.com (ilk açılış ~1 dk sürebilir)
 - **Kurulum:** `pip install -r requirements.txt` → `uvicorn app.main:app --reload` → http://localhost:8000 (Swagger: `/docs`). İlk açılışta SQLite veritabanı oluşur ve JSON'lar otomatik yüklenir.
-- **Testler:** `pytest -v`, toplam 246 test (Modül 1–3 + S1). GitHub Actions her push ve PR'da testleri çalıştırır ve üç Docker imajını derler.
+- **Testler:** `pytest -v`, toplam 261 test (Modül 1–3 + S1). GitHub Actions her push ve PR'da testleri çalıştırır ve üç Docker imajını derler.
 - **Hata kodları:** tüm hatalar `{"hata": ...}` biçiminde. Olmayan yol 404, geçersiz durum/filtre 400 (FastAPI'nin varsayılan 422'si 400'e çevrildi).
 - **Durum değişikliği:** haritadaki yol panelinden veya `PATCH /yollar/{id}/durum` ile. Geçmiş kim, ne zaman, eski → yeni, gerekçe tutar.
 - **Harita:** Leaflet repoda (`static/vendor/leaflet`), internetsiz de çizilir. Arka plan harita görüntüsü (OpenStreetMap) internet ister.
