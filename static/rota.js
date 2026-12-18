@@ -10,6 +10,18 @@
   let kaynak = null;        // rotası gösterilen köy
   let arac = "4x4";         // ambulans
   let sonIstek = 0;
+  let yolBilgi = {};        // id -> {uzunluk_km, tip}
+  // Tahmini varış süresi: yol tipine göre kış ortalama hızları (km/s): asfalt 60, stabilize 35, toprak 20.
+  const HIZ = { asfalt: 60, stabilize: 35, toprak: 20 };
+  function sureDakika(yolIdleri) {
+    let dk = 0;
+    for (const id of yolIdleri) {
+      const y = yolBilgi[id];
+      if (!y) return null;
+      dk += (y.uzunluk_km / (HIZ[y.tip] || 30)) * 60;
+    }
+    return Math.round(dk);
+  }
 
   const kart = document.createElement("div");
   kart.id = "rota-karti";
@@ -19,6 +31,7 @@
   async function yerleriYukle() {
     const veri = await api("/harita");
     yerler = Object.fromEntries(veri.yerlesimler.map((y) => [y.id, y]));
+    yolBilgi = Object.fromEntries(veri.yollar.map((y) => [y.id, y]));
   }
 
   function kartCiz(r) {
@@ -37,7 +50,8 @@
     if (r.sonuc === "ULAŞILDI") {
       baslik.textContent = `${k.ad} → ${r.hedef_ad} hastanesi`;
       detay.textContent = r.yollar.length
-        ? `${String(r.maliyet).replace(".", ",")} birim maliyet, ${r.yollar.length} yol: ${r.yollar.join(" → ")}`
+        ? `${String(r.maliyet).replace(".", ",")} birim maliyet, ${r.yollar.length} yol: ${r.yollar.join(" → ")}` +
+          (sureDakika(r.yollar) != null ? ` · tahmini varış ~${sureDakika(r.yollar)} dk` : "")
         : "Yerleşimde hastane var.";
     } else {
       baslik.textContent = `${k.ad}: hastaneye ulaşılamıyor`;
