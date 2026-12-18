@@ -25,7 +25,7 @@ jobs:
       - name: Testleri çalıştır
         run: pytest -v
 
-  # 3.4: docker compose dosyası geçerli mi, imajlar derleniyor mu
+  # 3.4: docker compose up ile üç servis ayağa kalkıyor mu, uçtan uca çalışıyor mu
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +34,34 @@ jobs:
       - name: docker compose config
         run: docker compose config -q
 
-      - name: İmajları derle
+      # Jürinin çalıştıracağı komutun aynısı: --build yok, imajlar ilk açılışta kendiliğinden derlenir.
+      - name: docker compose up (üç servis sağlıklı olana kadar bekle)
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Her serviste /health
         run: |
-          if [ -f ajan/main.py ]; then docker compose build; else docker compose build hava cekirdek; fi
+          for port in 8000 8001 8002; do
+            curl -fsS "http://localhost:$port/health"; echo
+          done
+
+      - name: Ajana örnek soru (3.2)
+        run: |
+          curl -fsS -X POST http://localhost:8001/sor -H "Content-Type: application/json" \
+            -d '{"soru": "Saat 10:00'"'"'da Taşlıyamaç'"'"'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?"}' \
+            | tee cevap.json
+          python3 -c "import json; d=json.load(open('cevap.json')); assert d['rota']==['Y18','Y17'] and d['maliyet']==17 and d['hava_verisi']=='güncel', d"
+
+      - name: Hava servisi kapalıyken son bilinen veri (3.5)
+        run: |
+          docker compose stop hava
+          curl -fsS -X POST http://localhost:8001/sor -H "Content-Type: application/json" \
+            -d '{"soru": "Saat 10:00 Taşlıyamaç ambulans hangi hastaneye gider?"}' | tee cevap.json
+          python3 -c "import json; d=json.load(open('cevap.json')); assert d['rota']==['Y18','Y17'] and d['hava_verisi']=='son bilinen', d"
+
+      - name: Loglar (ajanın adımları, 3.4)
+        if: always()
+        run: docker compose logs --no-color ajan | tail -40
+
+      - name: Kapat
+        if: always()
+        run: docker compose down -v
