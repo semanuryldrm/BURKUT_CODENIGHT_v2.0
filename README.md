@@ -187,48 +187,7 @@ tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, a
 .github/               workflows/test.yml (CI), pull_request_template.md
 ```
 
-## Tamamlanan isterler
-
-### Modül 1 – Temel sistem
-
-| # | İster | Durum | Nerede |
-|---|---|---|---|
-| 1.1 | JSON'lar içe aktarılır, veritabanına yazılır | ✅ | `app/import_data.py`, `app/db.py` |
-| 1.2 | Yerleşim listesi: ilçe filtresi, rakım/nüfus sıralaması | ✅ | `GET /yerlesimler`, Yerleşimler sekmesi |
-| 1.3 | Yol listesi: durum, tip, hava bölgesi filtresi | ✅ | `GET /yollar`, Yollar sekmesi |
-| 1.4 | Harita: yerleşimler ve durumuna göre renkli yollar | ✅ | `GET /harita`, `static/harita.js` |
-| 1.5 | Elle durum değiştirme + geçmiş (kim, ne zaman, eski → yeni, gerekçe) | ✅ | `PATCH /yollar/{id}/durum`, durum paneli |
-| 1.6 | Yerleşim detayı: bağlı yollar ve komşular | ✅ | `GET /yerlesimler/{id}`, detay paneli |
-| 1.7 | REST API, olmayan yol → 404, geçersiz durum → 400 | ✅ | `app/common.py`, `tests/test_api.py` |
-| 1.8 | README | ✅ | bu dosya |
-
-### Modül 2 – Hava, risk ve rota
-
-| # | İster | Durum | Nerede |
-|---|---|---|---|
-| 2.1 | Hava verisi içe aktarılır, `GET /hava` ilçe/saat filtresi | ✅ | `app/routers/hava.py`, `tests/test_hava.py` |
-| 2.2 | Risk motoru: skor, hesaplanan ve nihai durum | ✅ | `app/analiz/risk.py`, `GET /risk` |
-| 2.3 | Rota motoru: araç tipine göre en yakın hastane | ✅ | `app/analiz/rota.py`, `GET /rota` |
-| 2.4 | Haritada saat seçici | ✅ | `static/saat.js` |
-| 2.5 | Birim testleri (risk ≥ 3, rota ≥ 2) | ✅ | `tests/test_risk.py` (19), `tests/test_rota.py` (10) |
-| 2.6 | Git akışı: `dev`, feature branch, PR | ✅ | aşağıda "Git akışı" |
-| 2.7 | CI: her push ve PR'da testler | ✅ | `.github/workflows/test.yml` |
-
-`data/ornek_testler.json` içindeki 7 örneğin hepsi (5 risk + 2 rota) testlerde doğrulanır.
-
-### Modül 3 – Karar ajanı ve servisler
-
-| # | İster | Durum | Nerede |
-|---|---|---|---|
-| 3.1 | En az iki servis (çekirdek + ajan, ayrıca hava) ve paylaşılan anahtarla kimlik doğrulama | ✅ | `app/guvenlik.py`, `hava_servisi/`, `tests/test_guvenlik.py` |
-| 3.2 | Ajan soruyu çözümler, çekirdeği araç olarak çağırır, JSON döner (cevap, rota, gerekçe) | ✅ | `ajan/`, `app/routers/arac.py`, `app/analiz/gerekce.py` |
-| 3.3 | Sayıları yapay zekâ uydurmaz: motor hesaplar, metindeki sayılar doğrulanır | ✅ | `ajan/cevap.py`, `tests/test_ajan.py` |
-| 3.4 | `docker compose up` tek komut, her serviste `/health`, ajanın her adımı loglanır | ✅ | `docker-compose.yml`, `docker/`, CI `docker` işi |
-| 3.5 | Hava alınamazsa çökmez, son bilinen veriyle cevaplar ve belirtir | ✅ | `app/hava_kaynagi.py`, `tests/test_hava_servisi.py` |
-
-3.5 denemesi: `docker compose stop hava` → aynı soruyu sor → cevap gelir, `"hava_verisi": "son bilinen"` ve uyarı cümlesiyle.
-
-### Sürpriz görevler
+## Sürpriz görevler
 
 | Görev | Sonuç |
 |---|---|
@@ -261,4 +220,33 @@ tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, a
 - **Modül 2** tamamlandı: 2.1–2.7. Her ister kendi feature branch'inde yapıldı, PR ile `dev`'e, sonra `dev → main` ile teslim edildi.
 - **Modül 3** tamamlandı: 3.1–3.5 (çekirdek, ajan ve hava servisleri, Docker Compose).
 
-Kartlar ve ilerleme GitHub Issues / Projects panosunda.
+Kartlar ve ilerleme GitHub Issues / Projects panosunda. Hangi isterin nerede olduğu en alttaki tabloda.
+
+## İsterler: dosya ve uç nokta tablosu
+
+Üç modül tek bir projedir: hepsi `app/` (çekirdek), `static/` (arayüz) ve `tests/` içinde birlikte durur. Ayrı klasör yalnızca Modül 3 servisleri içindir: `ajan/` (karar ajanı) ve `hava_servisi/` (hava servisi). Çekirdek servis `app/` klasörüdür.
+
+| İster | Ne yapıyor | Dosya | Uç nokta | Durum |
+|---|---|---|---|---|
+| 1.1 | JSON'ları içe aktarıp SQLite'a yazar | `app/import_data.py`, `app/db.py`, `app/main.py` (açılışta yükleme) | açılışta otomatik · `python -m app.import_data` | Yapıldı |
+| 1.2 | Yerleşim listesi: ilçe filtresi, rakım/nüfus sıralaması | `app/routers/yerlesimler.py`, `static/yerlesimler.js` | `GET /yerlesimler` | Yapıldı |
+| 1.3 | Yol listesi: durum, tip, hava bölgesi filtresi | `app/routers/yollar.py`, `static/yollar.js` | `GET /yollar`, `GET /yollar/{id}` | Yapıldı |
+| 1.4 | Leaflet haritası, yollar durumuna göre renkli | `static/harita.js`, `static/index.html`, `static/vendor/leaflet/` | `GET /harita`, `GET /` | Yapıldı |
+| 1.5 | Elle durum değiştirme ve geçmiş (kim, zaman, eski, yeni, gerekçe) | `app/routers/durum.py`, `static/durum.js` | `PATCH /yollar/{id}/durum`, `GET /yollar/{id}/gecmis`, `GET /gecmis` | Yapıldı |
+| 1.6 | Yerleşim detayı: bağlı yollar ve komşular | `app/routers/yerlesimler.py`, `static/yerlesimler.js` | `GET /yerlesimler/{id}` | Yapıldı |
+| 1.7 | REST API, olmayan kayıt 404, geçersiz değer 400 | `app/common.py`, `app/main.py`, `tests/test_api.py` | tüm uçlar · Swagger `GET /docs` | Yapıldı |
+| 1.8 | README | `README.md` | – | Yapıldı |
+| 2.1 | Saatlik hava verisi, ilçe ve saat filtresi | `app/routers/hava.py`, `app/import_data.py`, `data/hava.json`, `tests/test_hava.py` | `GET /hava?ilce=&saat=` | Yapıldı |
+| 2.2 | Risk motoru: skor, hesaplanan ve nihai durum | `app/analiz/risk.py`, `app/routers/risk.py`, `tests/test_risk.py` | `GET /risk?saat=`, `GET /risk/{id}?saat=` | Yapıldı |
+| 2.3 | Rota motoru (Dijkstra): araç tipine göre en yakın hastane | `app/analiz/rota.py`, `app/routers/yollar.py`, `tests/test_rota.py` | `GET /rota?kaynak=&arac=&saat=` | Yapıldı |
+| 2.4 | Haritada saat seçici, yollar o saatteki nihai duruma göre renklenir | `static/saat.js`, `static/harita.js` | `GET /risk?saat=` | Yapıldı |
+| 2.5 | Birim testleri (risk en az 3, rota en az 2) ve `ornek_testler.json` | `tests/test_risk.py` (19), `tests/test_rota.py` (10), `data/ornek_testler.json` | `pytest -v` | Yapıldı |
+| 2.6 | Git akışı: `dev`, feature branch, PR | `.github/pull_request_template.md`, bu README "Git akışı" | GitHub PR'lar | Yapıldı |
+| 2.7 | CI: her push ve PR'da testler | `.github/workflows/test.yml` | GitHub Actions | Yapıldı |
+| 3.1 | Çekirdek ve ajan ayrı servis, aralarında `X-Servis-Anahtari` ile doğrulama (yanlış/eksik → 401) | `app/guvenlik.py`, `app/routers/arac.py`, `ajan/cekirdek.py`, `tests/test_guvenlik.py` | `GET /arac/yerlesim-bul`, `GET /arac/rota` (çekirdek, anahtar ister) | Yapıldı |
+| 3.2 | Ajan doğal dil soruyu çözümler, çekirdeği araç olarak çağırır, gerekçeli JSON döner | `ajan/main.py`, `ajan/cozumleyici.py`, `ajan/cekirdek.py`, `app/analiz/gerekce.py`, `tests/test_ajan.py`, `tests/test_arac.py`, `tests/test_gerekce.py` | `POST /sor` (ajan, 8001) | Yapıldı |
+| 3.3 | Sayıları yalnız motor hesaplar, metindeki sayılar doğrulanır | `ajan/cevap.py`, `tests/test_ajan.py` | `POST /sor` (`yontem`: llm / kural) | Yapıldı |
+| 3.4 | Tek komutla çalışma, her serviste `/health`, ajan adımları loglanır | `docker-compose.yml`, `docker/cekirdek.Dockerfile`, `docker/ajan.Dockerfile`, `docker/hava.Dockerfile`, `.env.example`, `render.yaml` | `docker compose up --build` · `GET /health` (8000, 8001, 8002) | Yapıldı |
+| 3.5 | Hava servisi yokken çökmez, son bilinen veriyle cevaplar ve belirtir | `hava_servisi/main.py`, `app/hava_kaynagi.py`, `tests/test_hava_servisi.py` | `GET /hava` (hava servisi, 8002) · cevapta `"hava_verisi": "son bilinen"` | Yapıldı |
+
+Yapılmayan ister yok; tüm isterler testlerle ve canlı demoda denendi. `data/ornek_testler.json` içindeki 7 örneğin hepsi testlerde doğrulanır. 3.5 denemesi: `docker compose stop hava`, aynı soruyu sor, cevap `"hava_verisi": "son bilinen"` ve uyarı cümlesiyle gelir.
