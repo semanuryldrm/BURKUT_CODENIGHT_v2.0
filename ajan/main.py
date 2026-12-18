@@ -20,7 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
-from ajan import cekirdek, cevap, cozumleyici
+from ajan import cekirdek, cevap, cozumleyici, karar_cevap
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("ajan")
@@ -94,7 +94,20 @@ def sor(govde: Soru):
     if not soru:
         return hata(400, f'Soru boş. Örnek: "{cozumleyici.ORNEK_SORU}"')
 
+    niyet = karar_cevap.niyet_bul(soru)
+    adim(f"niyet: {niyet}")
     try:
+        if niyet == "kureme":
+            # Ekstra: "önce hangi yolu açalım?" Yerleşim gerekmez; saat ve araç sorudan.
+            saat = cozumleyici.saat_bul(soru)
+            if saat is None:
+                saat = cozumleyici.varsayilan_saat()
+                adim(f"soruda saat yok, şu anki saat kullanıldı: {saat:02d}:00")
+            arac = karar_cevap.arac_kureme(soru)
+            veri, sure_ms = cekirdek.kureme_onceligi(arac, saat)
+            adim(f"çekirdek /arac/kureme-onceligi çağrıldı ({sure_ms} ms): {veri['ulasimsiz_nufus']} kişi ulaşımsız")
+            return {**karar_cevap.kureme_cevabi(soru, saat, veri, adim), "istek_id": istek_id, "adimlar": adimlar}
+
         coz = cozumleyici.coz(soru, adim)
         adim(f"çözümlendi ({coz['yontem']}): kaynak={coz['kaynak']}, arac={coz['arac']}, saat={coz['saat']}")
         if coz["saat"] is None:
@@ -102,6 +115,10 @@ def sor(govde: Soru):
             # ve bu cevapta açıkça belirtilir.
             coz["saat"], coz["saat_varsayilan"] = cozumleyici.varsayilan_saat(), True
             adim(f"soruda saat yok, şu anki saat kullanıldı: {coz['saat']:02d}:00")
+        if niyet == "en_erken":
+            veri, sure_ms = cekirdek.en_erken_cikis(coz["kaynak"], coz["arac"], coz["saat"])
+            adim(f"çekirdek /arac/en-erken-cikis çağrıldı ({sure_ms} ms): {veri['sonuc']}, saat {veri['saat']}")
+            return {**karar_cevap.en_erken_cevabi(soru, coz, veri, adim), "istek_id": istek_id, "adimlar": adimlar}
         rota, sure_ms = cekirdek.rota(coz["kaynak"], coz["arac"], coz["saat"])
         adim(f"çekirdek /arac/rota çağrıldı ({sure_ms} ms): {rota['sonuc']}")
         sonuc = cevap.olustur(soru, coz, rota, adim)
@@ -112,4 +129,4 @@ def sor(govde: Soru):
     except cekirdek.CekirdekHatasi as e:
         return hata(503, str(e))
 
-    return {**sonuc, "istek_id": istek_id, "adimlar": adimlar}
+    return {**sonuc, "niyet": niyet, "istek_id": istek_id, "adimlar": adimlar}

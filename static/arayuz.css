@@ -130,3 +130,22 @@ th { background: #e4ecf0; font-weight: 600; }
   #lejant { position: static; order: 1; max-width: none; border: 0; border-radius: 0; }
   #sekme-yollar .tablo-kutusu { max-height: none; }
 }
+
+/* ---------- Karar destek sekmesi (ekstra) ---------- */
+#sekme-karar h2 { margin: 8px 0 6px; font-size: 20px; }
+.karar-aciklama { margin: 0 0 8px; color: var(--sis); font-size: 14px; }
+.karar-lejant { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; font-size: 14px; }
+.karar-lejant span { display: flex; align-items: center; gap: 6px; }
+.karar-lejant i { width: 16px; height: 16px; border-radius: 3px; }
+#karar-isi { width: auto; font-size: 13px; }
+#karar-isi :is(th, td) { padding: 4px 6px; border: 1px solid #fff; text-align: center; }
+#karar-isi tbody th, #karar-isi tfoot th { text-align: left; white-space: nowrap; }
+#karar-isi td[data-saat] { width: 22px; cursor: pointer; }
+#karar-isi td[data-saat]:hover { outline: 2px solid var(--gece); outline-offset: -2px; }
+#karar-isi td.nufus { background: #fff; font-variant-numeric: tabular-nums; font-size: 12px; color: #b3261e; font-weight: 600; }
+.karar-izgara { display: grid; grid-template-columns: 3fr 2fr; gap: 28px; margin-top: 24px; }
+#sekme-karar .filtreler { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+#sekme-karar label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; font-weight: 600; }
+.karar-ozet { font-weight: 600; }
+.karar-ozet ul { font-weight: 400; font-size: 14px; }
+@media (max-width: 800px) { .karar-izgara { grid-template-columns: 1fr; } }
