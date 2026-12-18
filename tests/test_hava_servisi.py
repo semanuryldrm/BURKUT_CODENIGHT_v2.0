@@ -106,3 +106,9 @@ def test_risk_motoru_son_bilinen_veriyle_calisir(db, monkeypatch):
     monkeypatch.setenv("HAVA_SERVIS_URL", "http://hava:8002")
     hava_hazirla(db, 10, istemci=httpx.Client(transport=httpx.MockTransport(_kapali_servis)))
     assert len(tum_yollar_risk(db, 10)) == 30
+
+
+def test_ana_sayfa_bilgi(hava):
+    r = hava.get("/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "/health" in r.text and "son bilinen" in r.text
