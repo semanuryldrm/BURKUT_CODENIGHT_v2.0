@@ -118,6 +118,15 @@ hesaplanır, yeni kural yoktur (`app/analiz/karar.py`, `app/routers/karar.py`, `
 - **Ajan** bu iki soruyu da anlar (`"niyet": "rota" | "en_erken" | "kureme"`); çekirdeği `/arac/en-erken-cikis` ve `/arac/kureme-onceligi` (anahtarlı) ile çağırır. Örnekler:
   - "Saat 03:00'te Çatakbaşı'ndan ambulans en erken kaçta çıkabilir?" → en erken 08:00, Hizan, maliyet 25,5 (Y09 → Y08)
   - "Saat 3'te önce hangi yolu açalım?" → 6 köy / 975 kişi ulaşımsız; önce Y18 (Taşlıyamaç, 230 kişi)
+### Ekstra: haritada
+
+| Özellik | Ne yapar | Nerede |
+|---|---|---|
+| **Haritada rota** | Haritada bir köye tıklayınca en yakın hastaneye rota kalın çizilir; kartta hastane, maliyet ve yollar. Ambulans (4x4) / standart araç seçilebilir, saat değişince rota yenilenir. | `static/rota.js` · `GET /rota` |
+| **Ulaşılamayan köyler** | Seçilen saatte ambulansla bile hastaneye yolu kalmayan köyler kırmızı halkayla işaretlenir, altta özet: "6 köy, 975 kişi: …" | `static/rota.js` · `GET /karar/kureme-onceligi` |
+| **Alternatif rota** | En iyi rotadaki bir yol kapanırsa kullanılacak ikinci en iyi rota, haritada mor kesikli çizgi: "Y18 kapanırsa Y19 → Y20 üzerinden Mutki, 30 birim" | `app/analiz/karar.py` · `GET /karar/alternatif-rota?kaynak=K06&arac=4x4&saat=07` |
+| **Saat oynatıcı** | Saat kaydırıcısının yanındaki "▶ oynat" düğmesi 24 saati birkaç saniyede oynatır; yollar ve rota saat saat değişir. | `static/saat.js` |
+
 - Varsayım: küreme bir yolu tamamen açar (durum → açık). Tek yolla kurtarılamayan köyler (ör. birden çok yolu birden kapalı olan) listede kurtarılan olarak görünmez.
 
 ## Arayüz
@@ -191,14 +200,14 @@ app/
   db.py                SQLite bağlantısı ve şema
   import_data.py       JSON → veritabanı
   common.py            sabitler, 404/400 yardımcıları, hata formatı
-  routers/             yerlesimler.py · yollar.py (+ /rota) · durum.py · gorevler.py · hava.py · risk.py · arac.py
-  analiz/              ulasim.py (BFS) · s1.py · risk.py (risk motoru) · rota.py (Dijkstra) · gerekce.py
+  routers/             yerlesimler.py · yollar.py (+ /rota) · durum.py · gorevler.py · hava.py · risk.py · arac.py · karar.py (ekstra)
+  analiz/              ulasim.py (BFS) · s1.py · risk.py (risk motoru) · rota.py (Dijkstra) · gerekce.py · karar.py (ekstra)
   guvenlik.py          servisler arası anahtar (X-Servis-Anahtari → 401)
   hava_kaynagi.py      hava servisinden çek, alınamazsa son bilinen veri
-ajan/                  karar ajanı: main.py (/sor) · cozumleyici.py · cekirdek.py · cevap.py
+ajan/                  karar ajanı: main.py (/sor) · cozumleyici.py · cekirdek.py · cevap.py · karar_cevap.py
 hava_servisi/          hava servisi: main.py (/hava, /health)
 docker/                cekirdek / ajan / hava Dockerfile'ları; docker-compose.yml kökte
-static/                index.html, harita.js, saat.js, yollar.js, yerlesimler.js, durum.js, vendor/leaflet
+static/                index.html, harita.js, saat.js, rota.js, karar.js, yollar.js, yerlesimler.js, durum.js, vendor/leaflet
 data/                  yerlesimler.json, yollar.json, hava.json, ornek_testler.json, S1_kapatma_listesi.json
 tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, ajan, hava_servisi
 .github/               workflows/test.yml (CI), pull_request_template.md
@@ -223,7 +232,7 @@ tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, a
 - **Tek komut:** `docker compose up --build` → arayüz http://localhost:8000, ajan `POST http://localhost:8001/sor`. `.env` olmadan da çalışır (varsayılan yerel anahtar); Claude anahtarı isteğe bağlıdır.
 - **Canlı demo:** https://kis-kalkani.onrender.com (ilk açılış ~1 dk sürebilir)
 - **Kurulum:** `pip install -r requirements.txt` → `uvicorn app.main:app --reload` → http://localhost:8000 (Swagger: `/docs`). İlk açılışta SQLite veritabanı oluşur ve JSON'lar otomatik yüklenir.
-- **Testler:** `pytest -v`, toplam 261 test (Modül 1–3 + S1). GitHub Actions her push ve PR'da testleri çalıştırır ve üç Docker imajını derler.
+- **Testler:** `pytest -v`, toplam 263 test (Modül 1–3, S1 ve ekstralar). GitHub Actions her push ve PR'da testleri çalıştırır, `docker compose up` ile üç servisi ayağa kaldırıp örnek soruyu ve hava kapalıyken "son bilinen" cevabını dener.
 - **Hata kodları:** tüm hatalar `{"hata": ...}` biçiminde. Olmayan yol 404, geçersiz durum/filtre 400 (FastAPI'nin varsayılan 422'si 400'e çevrildi).
 - **Durum değişikliği:** haritadaki yol panelinden veya `PATCH /yollar/{id}/durum` ile. Geçmiş kim, ne zaman, eski → yeni, gerekçe tutar.
 - **Harita:** Leaflet repoda (`static/vendor/leaflet`), internetsiz de çizilir. Arka plan harita görüntüsü (OpenStreetMap) internet ister.
@@ -236,6 +245,7 @@ tests/                 pytest: api, hava, risk, rota, guvenlik, arac, gerekce, a
 - **Modül 1** tamamlandı: 1.1–1.8 ve S1 sürpriz görevi (milestone "Modül 1 – Temel sistem").
 - **Modül 2** tamamlandı: 2.1–2.7. Her ister kendi feature branch'inde yapıldı, PR ile `dev`'e, sonra `dev → main` ile teslim edildi.
 - **Modül 3** tamamlandı: 3.1–3.5 (çekirdek, ajan ve hava servisleri, Docker Compose).
+- **Ekstralar:** karar destek (küreme önceliği, en erken çıkış, 24 saatlik tablo), haritada rota, ulaşılamayan köyler, alternatif rota, saat oynatıcı. İster tablosunun altında listelenir.
 
 Kartlar ve ilerleme GitHub Issues / Projects panosunda. Hangi isterin nerede olduğu en alttaki tabloda.
 
@@ -267,3 +277,5 @@ Kartlar ve ilerleme GitHub Issues / Projects panosunda. Hangi isterin nerede old
 | 3.5 | Hava servisi yokken çökmez, son bilinen veriyle cevaplar ve belirtir | `hava_servisi/main.py`, `app/hava_kaynagi.py`, `tests/test_hava_servisi.py` | `GET /hava` (hava servisi, 8002) · cevapta `"hava_verisi": "son bilinen"` | Yapıldı |
 
 Yapılmayan ister yok; tüm isterler testlerle ve canlı demoda denendi. `data/ornek_testler.json` içindeki 7 örneğin hepsi testlerde doğrulanır. 3.5 denemesi: `docker compose stop hava`, aynı soruyu sor, cevap `"hava_verisi": "son bilinen"` ve uyarı cümlesiyle gelir.
+
+Ekstralar (isterlerin dışında, bonus): karar destek sekmesi ve `GET /karar/*` uçları (`app/analiz/karar.py`, `app/routers/karar.py`, `static/karar.js`), haritada rota ve alternatif rota (`static/rota.js`, `GET /karar/alternatif-rota`), ulaşılamayan köyler uyarısı (`static/rota.js`), saat oynatıcı (`static/saat.js`). Ajan da küreme ve en erken çıkış sorularını anlar (`ajan/karar_cevap.py`).
