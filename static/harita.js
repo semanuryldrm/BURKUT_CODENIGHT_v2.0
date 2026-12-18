@@ -113,6 +113,7 @@ window.sadelestir = (metin) =>
       className: merkez ? "yer-adi" : "yer-adi yer-adi-koy",
     });
     isaret.on("click", () => window.yerlesimSecildi?.(yer.id)); // detay paneli: İlayda (#8)
+    isaret.on("click", () => window.rotaGoster?.(yer.id)); // en yakın hastaneye rota (rota.js)
     isaret.addTo(yerlesimKatmani);
   }
 
